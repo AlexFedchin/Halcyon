@@ -1,0 +1,11 @@
+node_modules/
+app/build/
+release/
+dist/
+logs/
+HalcyonLogs/
+tools/out/
+scripts/assets/.cache/
+__pycache__/
+*.log
+.DS_Store

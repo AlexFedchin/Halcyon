@@ -1,0 +1,77 @@
+// Architectural materials. Frutiger Aero: glossy whites, sky blues and aqua greens with a
+// clear-coat sheen, lots of glass, brushed chrome, pale marble and tiles, warm wood decks.
+// Textures are the ambientCG sets (scripts/assets/build_textures.py).
+import * as THREE from 'three';
+import { loadPBR } from '../core/assets.js';
+import { register } from '../render/materials.js';
+
+export const M = {};
+
+/** Box-projected UVs in metres (call on geometry that is already at its real size). */
+export function worldUV(geo, scale = 1) {
+  const p = geo.attributes.position, n = geo.attributes.normal;
+  if (!n) geo.computeVertexNormals();
+  const nn = geo.attributes.normal;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(nn.getX(i)), ay = Math.abs(nn.getY(i)), az = Math.abs(nn.getZ(i));
+    let u, v;
+    if (ay >= ax && ay >= az) { u = p.getX(i); v = p.getZ(i); }
+    else if (ax >= az) { u = p.getZ(i); v = p.getY(i); }
+    else { u = p.getX(i); v = p.getY(i); }
+    uv[i * 2] = u / scale; uv[i * 2 + 1] = v / scale;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
+}
+
+function pbr(set, o = {}) {
+  const mat = new (o.physical ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({
+    map: set.map, normalMap: set.normalMap, roughnessMap: set.arm, metalnessMap: set.arm, aoMap: set.arm,
+    color: o.color ?? 0xffffff, roughness: o.roughness ?? 1, metalness: o.metalness ?? 0,
+    normalScale: new THREE.Vector2(o.normal ?? 1, o.normal ?? 1),
+  });
+  if (o.physical) { mat.clearcoat = o.clearcoat ?? 1; mat.clearcoatRoughness = o.clearcoatRoughness ?? 0.06; }
+  if (o.envMapIntensity) mat.envMapIntensity = o.envMapIntensity;
+  mat.aoMapIntensity = o.ao ?? 1;
+  mat.name = o.name || '';
+  return register(mat);
+}
+
+export async function buildPalette() {
+  const [plastic, metal, marble, tiles, pool, concrete, wood, paving] = await Promise.all(
+    ['plastic', 'metal', 'marble', 'tiles', 'pooltile', 'concrete', 'wood', 'paving'].map(loadPBR));
+  // the plastic set is a fine white grain: reuse its normal/roughness under coloured glossy shells
+  const glossy = (color, name) => pbr(plastic, { physical: true, color, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05, normal: 0.25, name });
+  M.white = glossy(0xe6ecf0, 'white');
+  M.white.envMapIntensity = 0.75;
+  M.pearl = glossy(0xe8f1f6, 'pearl');
+  M.aqua = glossy(0x22c3c9, 'aqua');
+  M.sky = glossy(0x3aa2f2, 'sky');
+  M.lime = glossy(0x86d64a, 'lime');
+  M.navy = glossy(0x1b4f86, 'navy');
+  M.chrome = pbr(metal, { color: 0xdde6ee, roughness: 0.55, metalness: 1, name: 'chrome', envMapIntensity: 1.2 });
+  M.steel = pbr(metal, { color: 0xb8c4cf, roughness: 1, metalness: 1, name: 'steel' });
+  M.marble = pbr(marble, { roughness: 0.75, name: 'marble', envMapIntensity: 0.4, color: 0xd8dde0 });
+  M.tiles = pbr(tiles, { roughness: 0.9, name: 'tiles', color: 0xd9e3ea });
+  M.pool = pbr(pool, { roughness: 0.8, color: 0xbfe8ff, name: 'pooltile' });
+  M.concrete = pbr(concrete, { roughness: 1, name: 'concrete' });
+  M.wood = pbr(wood, { roughness: 1, name: 'wood', color: 0xe8dccb });
+  M.paving = pbr(paving, { roughness: 1, name: 'paving' });
+
+  M.glass = register(new THREE.MeshPhysicalMaterial({
+    color: 0xc4ecff, metalness: 0, roughness: 0.03, transparent: true, opacity: 0.2, envMapIntensity: 1.8,
+    side: THREE.DoubleSide, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.02, name: 'glass',
+  }));
+  M.glassTint = register(new THREE.MeshPhysicalMaterial({
+    color: 0x6fd0e6, metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.42, envMapIntensity: 2.0,
+    side: THREE.DoubleSide, depthWrite: false, name: 'glassTint',
+  }));
+  M.mirror = register(new THREE.MeshStandardMaterial({ color: 0x9fd8f0, metalness: 1, roughness: 0.06, envMapIntensity: 1.5, name: 'mirror' }));
+  M.emissiveWarm = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffd9a0, emissiveIntensity: 0, name: 'lampWarm' });
+  M.emissiveCool = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x9fe8ff, emissiveIntensity: 0, name: 'lampCool' });
+  register(M.emissiveWarm); register(M.emissiveCool);
+  M.fabric = register(new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.95, name: 'fabric' }));
+  M.screen = register(new THREE.MeshStandardMaterial({ color: 0x0b1820, roughness: 0.2, emissive: 0x2ad3ff, emissiveIntensity: 0.6, name: 'screen' }));
+  return M;
+}

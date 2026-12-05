@@ -1,0 +1,166 @@
+// Water: ocean/lagoon, the creek ribbon and pools. A physically lit (PBR + environment map)
+// transparent surface with two scrolling wave normal layers, depth tint from the terrain
+// heightfield, shoreline foam and a fresnel-driven opacity.
+import * as THREE from 'three';
+import { register, addHook, shared, GLSL_NOISE } from '../render/materials.js';
+import { WORLD, CREEK } from './map.js';
+
+function waveNormalTexture(size = 256) {
+  // periodic height field (integer frequencies tile seamlessly) -> normals
+  const hgt = new Float32Array(size * size);
+  const waves = [];
+  let seed = 3;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 28; k++) {
+    const f = 1 + Math.floor(rnd() * (k < 8 ? 4 : 14));
+    const a = rnd() * Math.PI * 2;
+    waves.push({ kx: Math.round(Math.cos(a) * f), ky: Math.round(Math.sin(a) * f), amp: 1 / (f * 1.2), ph: rnd() * 6.28 });
+  }
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    let s = 0;
+    for (const w of waves) s += w.amp * Math.sin(((w.kx * x + w.ky * y) / size) * Math.PI * 2 + w.ph);
+    hgt[y * size + x] = s;
+  }
+  const data = new Uint8Array(size * size * 4);
+  const H = (x, y) => hgt[((y + size) % size) * size + ((x + size) % size)];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const dx = (H(x + 1, y) - H(x - 1, y)) * 2.2, dy = (H(x, y + 1) - H(x, y - 1)) * 2.2;
+    const l = Math.hypot(dx, dy, 1);
+    const i = (y * size + x) * 4;
+    data[i] = (-dx / l * 0.5 + 0.5) * 255; data[i + 1] = (-dy / l * 0.5 + 0.5) * 255; data[i + 2] = (1 / l * 0.5 + 0.5) * 255; data[i + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
+let normalTex = null;
+
+export function waterMaterial(terrain, { ocean = true, flow = null, depth = 1.2, tint = null } = {}) {
+  normalTex = normalTex || waveNormalTexture();
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.06, metalness: 0.0, transparent: true, depthWrite: false,
+    envMapIntensity: 1.25,
+  });
+  mat.name = ocean ? 'ocean' : 'water';
+  const u = {
+    tWave: { value: normalTex }, tHeight: { value: terrain.heightTex }, uSize: { value: WORLD.size },
+    uFixedDepth: { value: ocean ? -1 : depth },
+    uShallow: { value: new THREE.Color(tint?.shallow ?? 0x5ff2e6) },
+    uDeep: { value: new THREE.Color(tint?.deep ?? 0x0a62a8) },
+    uFlow: { value: flow ? 1 : 0 },
+  };
+  mat.userData.waterUniforms = u;
+  addHook(mat, ocean ? 'ocean' : flow ? 'creek' : 'pool', (shader) => {
+    Object.assign(shader.uniforms, u, { uTime: shared.uTime, uDecay: shared.uDecay, uNight: shared.uNight });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vUv2; attribute vec2 flowUv;')
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+        vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        #ifdef USE_FLOWUV
+        vUv2 = flowUv;
+        #else
+        vUv2 = vWPos.xz;
+        #endif`);
+    if (flow) shader.vertexShader = '#define USE_FLOWUV\n' + shader.vertexShader;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform sampler2D tWave; uniform sampler2D tHeight; uniform float uSize; uniform float uFixedDepth;
+        uniform vec3 uShallow; uniform vec3 uDeep; uniform float uTime; uniform float uDecay; uniform float uNight; uniform float uFlow;
+        varying vec3 vWPos; varying vec2 vUv2;
+        ${GLSL_NOISE}
+        float wDepth() {
+          if (uFixedDepth > 0.0) return uFixedDepth;
+          float th = texture2D(tHeight, (vWPos.xz + uSize * 0.5) / uSize).r;
+          return max(vWPos.y - th, 0.0);
+        }`)
+      .replace('#include <map_fragment>', `
+        float dep = wDepth();
+        float camDist = length(cameraPosition - vWPos);
+        vec3 shallow = mix(uShallow, vec3(0.42, 0.55, 0.38), uDecay * 0.8);
+        vec3 deep = mix(uDeep, vec3(0.06, 0.16, 0.14), uDecay * 0.85);
+        vec3 wcol = mix(shallow, deep, smoothstep(0.0, 6.0, dep));
+        wcol *= mix(1.0, 0.25, uNight);
+        diffuseColor.rgb = wcol;
+        // shoreline foam
+        float foamN = hNoise(vWPos.xz * 0.6 + vec2(uTime * 0.15, 0.0)) * hNoise(vWPos.xz * 1.7 - uTime * 0.1);
+        float shore = 1.0 - smoothstep(0.0, 0.9, dep);
+        float bands = smoothstep(0.55, 0.9, sin(dep * 9.0 - uTime * 1.6) * 0.5 + 0.5) * smoothstep(1.4, 0.2, dep);
+        float foam = clamp(shore * 0.8 * foamN * 2.2 + bands * foamN * 1.4, 0.0, 1.0) * (uFixedDepth > 0.0 ? 0.0 : 1.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95) * mix(1.0, 0.3, uNight), foam);
+        float fres = pow(1.0 - abs(dot(normalize(cameraPosition - vWPos), vec3(0.0, 1.0, 0.0))), 4.0);
+        diffuseColor.a = clamp(mix(0.35, 0.94, smoothstep(0.0, 4.0, dep)) + fres * 0.5 + foam, 0.0, 1.0);
+        diffuseColor.a *= smoothstep(0.0, 0.08, dep + (uFixedDepth > 0.0 ? 1.0 : 0.0));
+      `)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.6, foam) + smoothstep(200.0, 2000.0, camDist) * 0.08;')
+      .replace('#include <normal_fragment_maps>', `
+        {
+          vec2 p = vUv2;
+          vec2 fl = uFlow > 0.5 ? vec2(0.0, -uTime * 0.6) : vec2(0.0);
+          vec3 n1 = texture2D(tWave, p * 0.045 + vec2(uTime * 0.011, uTime * 0.007) + fl * 0.4).xyz * 2.0 - 1.0;
+          vec3 n2 = texture2D(tWave, p * 0.11 + vec2(-uTime * 0.017, uTime * 0.013) + fl).xyz * 2.0 - 1.0;
+          vec3 n3 = texture2D(tWave, p * 0.006 + vec2(uTime * 0.002, -uTime * 0.003)).xyz * 2.0 - 1.0;
+          vec2 slope = (n1.xy * 0.55 + n2.xy * 0.4 + n3.xy * 0.6);
+          slope *= mix(1.0, 0.25, smoothstep(60.0, 900.0, camDist));
+          vec3 nW = normalize(vec3(slope.x, 2.2, slope.y));
+          normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
+        }`);
+  });
+  register(mat);
+  return mat;
+}
+
+export function buildOcean(terrain) {
+  const geo = new THREE.CircleGeometry(9000, 96);
+  geo.rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(geo, waterMaterial(terrain, { ocean: true }));
+  mesh.position.y = WORLD.sea;
+  mesh.receiveShadow = true;
+  mesh.userData.noAO = true;
+  mesh.renderOrder = 1;
+  mesh.name = 'ocean';
+  return mesh;
+}
+
+/** A ribbon of water following the creek bed. */
+export function buildCreek(terrain) {
+  const pts = [];
+  for (let k = 0; k < CREEK.length - 1; k++) {
+    const [ax, az] = CREEK[k], [bx, bz] = CREEK[k + 1];
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 2);
+    for (let s = 0; s < n; s++) pts.push(new THREE.Vector2(ax + (bx - ax) * s / n, az + (bz - az) * s / n));
+  }
+  const pos = [], uv = [], idx = [];
+  let along = 0;
+  let lastY = 1e9;
+  for (let k = 0; k < pts.length; k++) {
+    const p = pts[k], q = pts[Math.min(k + 1, pts.length - 1)], o = pts[Math.max(k - 1, 0)];
+    const dir = new THREE.Vector2().subVectors(q, o).normalize();
+    const nrm = new THREE.Vector2(-dir.y, dir.x);
+    // water surface: a little above the bed, never flowing uphill
+    let y = terrain.height(p.x, p.y) + 0.45;
+    y = Math.min(y, lastY);
+    lastY = y;
+    if (y < WORLD.sea + 0.05) break;
+    const w = 4.2;
+    pos.push(p.x + nrm.x * w, y, p.y + nrm.y * w, p.x - nrm.x * w, y, p.y - nrm.y * w);
+    uv.push(0, along * 0.5, 1 * 4, along * 0.5);
+    if (k > 0) along += p.distanceTo(o);
+    const b = (pos.length / 3) - 2;
+    if (b >= 2) idx.push(b - 2, b, b - 1, b - 1, b, b + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('flowUv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setIndex(idx);
+  const mat = waterMaterial(terrain, { ocean: false, flow: true, depth: 0.6, tint: { shallow: 0x7ee8d8, deep: 0x1f7f9a } });
+  const m = new THREE.Mesh(g, mat);
+  m.userData.noAO = true;
+  m.receiveShadow = true;
+  m.renderOrder = 1;
+  m.name = 'creek';
+  return m;
+}

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob: file:;">
+<title>Halcyon</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="view"></div>
+
+<div id="ui">
+  <!-- loading -->
+  <section id="loader" class="screen show">
+    <div class="brand"><span class="orb"></span><h1>Halcyon</h1></div>
+    <div class="bar"><i id="loadBar"></i></div>
+    <p id="loadText">Preparing</p>
+  </section>
+
+  <!-- main menu -->
+  <section id="menu" class="screen">
+    <div class="menu-card">
+      <div class="brand small"><span class="orb"></span><h1>Halcyon</h1></div>
+      <p class="tag">An island that remembers you.</p>
+      <nav>
+        <button data-act="continue" id="btnContinue" hidden>Continue</button>
+        <button data-act="new">New journey</button>
+        <button data-act="settings">Settings</button>
+        <button data-act="credits">Credits</button>
+        <button data-act="quit">Quit</button>
+      </nav>
+    </div>
+    <p class="foot">WASD move · Shift run · Space jump · C crouch · E interact · F flashlight · Tab journal · F8 report</p>
+  </section>
+
+  <!-- pause -->
+  <section id="pause" class="screen">
+    <div class="menu-card">
+      <h2>Paused</h2>
+      <nav>
+        <button data-act="resume">Resume</button>
+        <button data-act="settings">Settings</button>
+        <button data-act="logs">Open log folder</button>
+        <button data-act="menu">Main menu</button>
+        <button data-act="quit">Quit</button>
+      </nav>
+    </div>
+  </section>
+
+  <!-- settings -->
+  <section id="settings" class="screen">
+    <div class="menu-card wide">
+      <h2>Settings</h2>
+      <div class="rows">
+        <label>Quality <select id="setQuality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+        <label>Resolution scale <input id="setScale" type="range" min="0.5" max="1" step="0.05"><output></output></label>
+        <label>Field of view <input id="setFov" type="range" min="60" max="100" step="1"><output></output></label>
+        <label>Mouse sensitivity <input id="setSens" type="range" min="0.2" max="3" step="0.05"><output></output></label>
+        <label>Master volume <input id="setVol" type="range" min="0" max="1" step="0.01"><output></output></label>
+        <label>Music volume <input id="setMusic" type="range" min="0" max="1" step="0.01"><output></output></label>
+        <label>Head bob <input id="setBob" type="checkbox"></label>
+        <label>Show FPS <input id="setFps" type="checkbox"></label>
+      </div>
+      <nav class="row"><button data-act="back">Done</button></nav>
+    </div>
+  </section>
+
+  <!-- credits -->
+  <section id="credits" class="screen">
+    <div class="menu-card wide scroll">
+      <h2>Credits</h2>
+      <div id="creditsBody"></div>
+      <nav class="row"><button data-act="back">Back</button></nav>
+    </div>
+  </section>
+
+  <!-- journal -->
+  <section id="journal" class="screen">
+    <div class="menu-card wide scroll">
+      <h2>Journal</h2>
+      <div id="journalBody"></div>
+      <p class="hint">Tab to close</p>
+    </div>
+  </section>
+
+  <!-- note reader -->
+  <section id="note" class="screen">
+    <div class="paper">
+      <h3 id="noteTitle"></h3>
+      <div id="noteText"></div>
+      <p class="hint">E or Esc to close</p>
+    </div>
+  </section>
+
+  <!-- ending -->
+  <section id="ending" class="screen">
+    <div class="ending-text">
+      <h1 id="endTitle">Welcome to Halcyon</h1>
+      <p id="endText">Enjoy your stay.</p>
+      <button data-act="menu">Return</button>
+    </div>
+  </section>
+
+  <!-- in-game hud -->
+  <section id="hud">
+    <div id="clock"><b id="dayLabel">Day 1</b><span id="timeLabel">08:00</span></div>
+    <div id="objective"><span id="objText"></span><small id="objSub"></small></div>
+    <div id="toasts"></div>
+    <div id="crosshair"></div>
+    <svg id="stamina" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle id="staminaArc" cx="20" cy="20" r="17"/></svg>
+    <div id="prompt"></div>
+    <div id="marker"><i></i><span></span></div>
+    <div id="battery"><i id="batteryFill"></i></div>
+    <div id="fps"></div>
+  </section>
+
+  <div id="vignette"></div>
+  <div id="fade"></div>
+  <div id="flash"></div>
+</div>
+<script src="build/game.js"></script>
+</body>
+</html>

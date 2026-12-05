@@ -1,0 +1,872 @@
+{
+ "palms": {
+  "bounds": {
+   "min": [
+    -58.252,
+    -24.8,
+    -58.817
+   ],
+   "max": [
+    51.431,
+    18.737,
+    63.694
+   ]
+  },
+  "meshes": 55,
+  "materials": [
+   "material",
+   "Trunk",
+   "Leaf",
+   "Break"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  Palm_2.fbx"
+  ],
+  "credit": {
+   "uid": "d05c8ffb6ec64a7184c4b673e21f7224",
+   "title": "Realistic Palm Tree 2 Free",
+   "author": "NextSpring",
+   "authorUrl": "https://sketchfab.com/NextSpring",
+   "url": "https://sketchfab.com/3d-models/realistic-palm-tree-2-free-d05c8ffb6ec64a7184c4b673e21f7224",
+   "license": "CC Attribution"
+  }
+ },
+ "coconut": {
+  "bounds": {
+   "min": [
+    -3.572,
+    0,
+    -2.047
+   ],
+   "max": [
+    2.725,
+    6.284,
+    1.976
+   ]
+  },
+  "meshes": 5,
+  "materials": [
+   "Tree_0Mat",
+   "Tree_1Mat",
+   "Tree_2Mat",
+   "Tree_3Mat",
+   "Tree_4Mat"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  coconut palm.fbx"
+  ],
+  "credit": {
+   "uid": "26e787f2ff2e4c0fb004c3b0210805a3",
+   "title": "Coconut Palm",
+   "author": "evolveduk",
+   "authorUrl": "https://sketchfab.com/evolveduk",
+   "url": "https://sketchfab.com/3d-models/coconut-palm-26e787f2ff2e4c0fb004c3b0210805a3",
+   "license": "CC Attribution"
+  }
+ },
+ "tropical": {
+  "bounds": {
+   "min": [
+    -4.699,
+    -0.29,
+    -2.799
+   ],
+   "max": [
+    5.661,
+    6.984,
+    4.871
+   ]
+  },
+  "meshes": 26,
+  "materials": [
+   "MI_MZRa_Palm_B08b",
+   "MI_MZRa_Palm_B08a",
+   "MI_MZRa_Banana_B09a",
+   "MI_MZRa_Banana_B09b",
+   "MI_MZRa_Fern_B053",
+   "MI_MZRa_Fern_B051",
+   "MI_MZRa_Fern_B052",
+   "MI_MZRa_Monstera_B07b",
+   "MI_MZRa_Monstera_B07a1",
+   "MI_MZRa_Monstera_B07a2",
+   "BG_01"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  81a10fb15b82494bb8f952f54214fead.fbx"
+  ],
+  "credit": {
+   "uid": "2f093afb792742438f0f7ba7eaab90f0",
+   "title": "Tropical Plants Pack M02P",
+   "author": "mozzarellaARC",
+   "authorUrl": "https://sketchfab.com/mozzarellaARC",
+   "url": "https://sketchfab.com/3d-models/tropical-plants-pack-m02p-2f093afb792742438f0f7ba7eaab90f0",
+   "license": "CC Attribution"
+  }
+ },
+ "trees": {
+  "bounds": {
+   "min": [
+    -245.061,
+    -0.399,
+    -52.068
+   ],
+   "max": [
+    227.616,
+    106.827,
+    56.649
+   ]
+  },
+  "meshes": 15,
+  "materials": [
+   "branches",
+   "leaves",
+   "leaves.010",
+   "leaves.006",
+   "material_0"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  2503230404c048ac8f52c7790943fd2a.fbx"
+  ],
+  "credit": {
+   "uid": "fe67c886eebf4bcb988d7c45e69995ad",
+   "title": "Realistic Trees Collection",
+   "author": "jungle_jim",
+   "authorUrl": "https://sketchfab.com/jungle_jim",
+   "url": "https://sketchfab.com/3d-models/realistic-trees-collection-fe67c886eebf4bcb988d7c45e69995ad",
+   "license": "CC Attribution"
+  }
+ },
+ "deadoaks": {
+  "bounds": {
+   "min": [
+    -10.719,
+    -2.561,
+    -11.749
+   ],
+   "max": [
+    50.216,
+    25.214,
+    19.807
+   ]
+  },
+  "meshes": 5,
+  "materials": [
+   "bare_branches",
+   "bare_trunk",
+   "branches",
+   "trunk"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  Oak.obj.cleaner.materialmerger.gles"
+  ],
+  "credit": {
+   "uid": "750fac732a8c453e9dd748f1396275fa",
+   "title": "3 English Oak Set (Quercus Robur) *Updated",
+   "author": "Yag1z",
+   "authorUrl": "https://sketchfab.com/Yag1z",
+   "url": "https://sketchfab.com/3d-models/3-english-oak-set-quercus-robur-updated-750fac732a8c453e9dd748f1396275fa",
+   "license": "CC Attribution"
+  }
+ },
+ "grassbush": {
+  "bounds": {
+   "min": [
+    -63.754,
+    -3.509,
+    -134.682
+   ],
+   "max": [
+    160.419,
+    141.696,
+    120.99
+   ]
+  },
+  "meshes": 9,
+  "materials": [
+   "phong3"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  09e4856631264278ab55aeb20357ef15.fbx"
+  ],
+  "credit": {
+   "uid": "62618c3260b142cfb7ef499d75a8d21a",
+   "title": "Real Bush",
+   "author": "marblesstudio",
+   "authorUrl": "https://sketchfab.com/marblesstudio",
+   "url": "https://sketchfab.com/3d-models/real-bush-62618c3260b142cfb7ef499d75a8d21a",
+   "license": "CC Attribution"
+  }
+ },
+ "fern": {
+  "bounds": {
+   "min": [
+    -0.02,
+    -0.009,
+    -0.054
+   ],
+   "max": [
+    0.059,
+    0.019,
+    0.032
+   ]
+  },
+  "meshes": 1,
+  "materials": [
+   "Material"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  fern grass 02.obj.cleaner.materialmerger.gles"
+  ],
+  "credit": {
+   "uid": "93d1f6a261e24b8394d0ea41cf985ef9",
+   "title": "fern grass 02",
+   "author": "POLYSCAN3D",
+   "authorUrl": "https://sketchfab.com/POLYSCAN3D",
+   "url": "https://sketchfab.com/3d-models/fern-grass-02-93d1f6a261e24b8394d0ea41cf985ef9",
+   "license": "CC Attribution"
+  }
+ },
+ "foliage": {
+  "bounds": {
+   "min": [
+    -132.202,
+    -20.892,
+    59.922
+   ],
+   "max": [
+    680.163,
+    135.045,
+    795.323
+   ]
+  },
+  "meshes": 13,
+  "materials": [
+   "Dead_Bush",
+   "Ferns",
+   "Grass"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  Grass.fbx"
+  ],
+  "credit": {
+   "uid": "5e806681504a4642a16a59c057d34e8d",
+   "title": "Some Foliage",
+   "author": "soidev",
+   "authorUrl": "https://sketchfab.com/soidev",
+   "url": "https://sketchfab.com/3d-models/some-foliage-5e806681504a4642a16a59c057d34e8d",
+   "license": "CC Attribution"
+  }
+ },
+ "lily": {
+  "bounds": {
+   "min": [
+    -7.508,
+    -16.74,
+    -5.209
+   ],
+   "max": [
+    8.442,
+    1.624,
+    5.036
+   ]
+  },
+  "meshes": 5,
+  "materials": [
+   "Material.001"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  7afae8429cfe45b597f682a45c01ccaa.fbx"
+  ],
+  "credit": {
+   "uid": "04dd636204cd4b0db45a4fc82efa4385",
+   "title": "Water lily",
+   "author": "MariiaMelnik",
+   "authorUrl": "https://sketchfab.com/MariiaMelnik",
+   "url": "https://sketchfab.com/3d-models/water-lily-04dd636204cd4b0db45a4fc82efa4385",
+   "license": "CC Attribution"
+  }
+ },
+ "monstera": {
+  "bounds": {
+   "min": [
+    -0.409,
+    -0.522,
+    -0.436
+   ],
+   "max": [
+    0.461,
+    0.839,
+    0.355
+   ]
+  },
+  "meshes": 4,
+  "materials": [
+   "Mat.2",
+   "Mat.1",
+   "material"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  c870c74b3ba344c9b545b3405382bcef.fbx"
+  ],
+  "credit": {
+   "uid": "1ab9bf841df04c07b1819be596327629",
+   "title": "Monstera Deliciosa Potted Mid-Century plant",
+   "author": "ChubbyPanda",
+   "authorUrl": "https://sketchfab.com/ChubbyPanda",
+   "url": "https://sketchfab.com/3d-models/monstera-deliciosa-potted-mid-century-plant-1ab9bf841df04c07b1819be596327629",
+   "license": "CC Attribution"
+  }
+ },
+ "rocks": {
+  "bounds": {
+   "min": [
+    -0.778,
+    -0.061,
+    -5.928
+   ],
+   "max": [
+    1.126,
+    1.004,
+    4.801
+   ]
+  },
+  "meshes": 5,
+  "materials": [
+   "defaultMat.001"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  root"
+  ],
+  "credit": {
+   "uid": "b45a40fd145c4b9ba7bc5351d344db17",
+   "title": "Rocks Set Stone Collection Scan",
+   "author": "perz_scans",
+   "authorUrl": "https://sketchfab.com/perz_scans",
+   "url": "https://sketchfab.com/3d-models/rocks-set-stone-collection-scan-b45a40fd145c4b9ba7bc5351d344db17",
+   "license": "CC Attribution"
+  }
+ },
+ "cliff": {
+  "bounds": {
+   "min": [
+    57.274,
+    -23.038,
+    -114.004
+   ],
+   "max": [
+    351.556,
+    48.347,
+    135.014
+   ]
+  },
+  "meshes": 4,
+  "materials": [
+   "Material.001",
+   "rock_field"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  rock_field.obj.cleaner.materialmerger.gles"
+  ],
+  "credit": {
+   "uid": "d1f2ce6f71aa4c19adbdc541cc888194",
+   "title": "Cliff Rock Boulder Field",
+   "author": "perz_scans",
+   "authorUrl": "https://sketchfab.com/perz_scans",
+   "url": "https://sketchfab.com/3d-models/cliff-rock-boulder-field-d1f2ce6f71aa4c19adbdc541cc888194",
+   "license": "CC Attribution"
+  }
+ },
+ "turbine": {
+  "bounds": {
+   "min": [
+    -2217.376,
+    -17.85,
+    -301.827
+   ],
+   "max": [
+    2327.34,
+    7967.326,
+    747.487
+   ]
+  },
+  "meshes": 2,
+  "materials": [
+   "WindTurbine_PBR"
+  ],
+  "animations": [
+   "Blades|BladesAction.001"
+  ],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  5de701acb89f4086aebb62a33940e658.fbx"
+  ],
+  "credit": {
+   "uid": "e0678e6615a74ed29c1376a591262159",
+   "title": "Animated Wind Turbine",
+   "author": "glowbox3d",
+   "authorUrl": "https://sketchfab.com/glowbox3d",
+   "url": "https://sketchfab.com/3d-models/animated-wind-turbine-e0678e6615a74ed29c1376a591262159",
+   "license": "CC Attribution"
+  }
+ },
+ "bench": {
+  "bounds": {
+   "min": [
+    -0.65,
+    0,
+    -0.279
+   ],
+   "max": [
+    0.65,
+    0.454,
+    0.279
+   ]
+  },
+  "meshes": 2,
+  "materials": [
+   "Stainless_Steel",
+   "Wood"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  Modern Bench 1.fbx"
+  ],
+  "credit": {
+   "uid": "caa4515e36444e4c8c100296463e83c1",
+   "title": "Modern Bench 1",
+   "author": "luca3d",
+   "authorUrl": "https://sketchfab.com/luca3d",
+   "url": "https://sketchfab.com/3d-models/modern-bench-1-caa4515e36444e4c8c100296463e83c1",
+   "license": "CC Attribution"
+  }
+ },
+ "streetlight": {
+  "bounds": {
+   "min": [
+    -32387.018,
+    -32502.049,
+    -32387.008
+   ],
+   "max": [
+    32386.997,
+    32502.049,
+    32386.989
+   ]
+  },
+  "meshes": 10,
+  "materials": [
+   "fstfsewt63562364736256252t62t",
+   "dfthgetr5h5e4yh54hyu6rtuhrt56ur56yu5",
+   "sfrdgerh5terhu54u5r6y54ete54ye5rhh",
+   "reger5hy5ey54y5454y54ery5er5hy",
+   "sefgw4tg4e5ryg54ey54ey5eye54yh",
+   "yrr47y46363636yeyeyeyey",
+   "refwrrw5235636tetjuwtj3t6j36",
+   "rwswrw25253e6yeyedestgwt",
+   "rsgergr5egher54er54er45e4y4gw4gyw"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  root"
+  ],
+  "credit": {
+   "uid": "1a7b3b671f1149268af9aab207e3fbee",
+   "title": "Modern LED Solar Street Light FREE Low Poly",
+   "author": "LadyLionStudios",
+   "authorUrl": "https://sketchfab.com/LadyLionStudios",
+   "url": "https://sketchfab.com/3d-models/modern-led-solar-street-light-free-low-poly-1a7b3b671f1149268af9aab207e3fbee",
+   "license": "CC Attribution"
+  }
+ },
+ "creature": {
+  "bounds": {
+   "min": [
+    -1.007,
+    0.881,
+    -0.479
+   ],
+   "max": [
+    1.007,
+    3.18,
+    1.041
+   ]
+  },
+  "meshes": 1,
+  "materials": [
+   "Horror1"
+  ],
+  "animations": [
+   "Creature_armature|attack_1",
+   "Creature_armature|attack_2",
+   "Creature_armature|attack_3",
+   "Creature_armature|battle_idle",
+   "Creature_armature|bite",
+   "Creature_armature|crawl",
+   "Creature_armature|crawl_bite",
+   "Creature_armature|crawl_idol",
+   "Creature_armature|crawl_to_state",
+   "Creature_armature|crawl_to_state.001",
+   "Creature_armature|death_1",
+   "Creature_armature|death_2",
+   "Creature_armature|defence",
+   "Creature_armature|eating",
+   "Creature_armature|hit_1",
+   "Creature_armature|hit_2",
+   "Creature_armature|idle",
+   "Creature_armature|jump",
+   "Creature_armature|roar",
+   "Creature_armature|Run",
+   "Creature_armature|state_to_crawl",
+   "Creature_armature|walk"
+  ],
+  "skins": 1,
+  "topNodes": [
+   "Sketchfab_model",
+   "  hor_mon_1.1.fbx"
+  ],
+  "credit": {
+   "uid": "9fb509d207d744babeb5d87a486f7de1",
+   "title": "Nightmare Creature 1#",
+   "author": "Rodolfoisreal1423",
+   "authorUrl": "https://sketchfab.com/Rodolfoisreal1423",
+   "url": "https://sketchfab.com/3d-models/nightmare-creature-1-9fb509d207d744babeb5d87a486f7de1",
+   "license": "CC Attribution"
+  }
+ },
+ "mannequin": {
+  "bounds": {
+   "min": [
+    -7.951,
+    -10.301,
+    0.008
+   ],
+   "max": [
+    7.929,
+    -7.447,
+    15.813
+   ]
+  },
+  "meshes": 1,
+  "materials": [
+   "pose_model_wood"
+  ],
+  "animations": [
+   "archery",
+   "baseball",
+   "crawl",
+   "dancing",
+   "death",
+   "falling over",
+   "flying kick",
+   "golf",
+   "idle",
+   "over shoulder",
+   "run",
+   "run jump",
+   "sitting talking",
+   "spin",
+   "sweating",
+   "tripping",
+   "walk"
+  ],
+  "skins": 1,
+  "topNodes": [
+   "Sketchfab_model",
+   "  root"
+  ],
+  "credit": {
+   "uid": "5ec2b9d9313a4a53b8b217605b928994",
+   "title": "Wooden Mannequin For Artist",
+   "author": "3DE_Study",
+   "authorUrl": "https://sketchfab.com/3DE_Study",
+   "url": "https://sketchfab.com/3d-models/wooden-mannequin-for-artist-5ec2b9d9313a4a53b8b217605b928994",
+   "license": "CC Attribution"
+  }
+ },
+ "monorail": {
+  "bounds": {
+   "min": [
+    -190.342,
+    6.805,
+    -16.644
+   ],
+   "max": [
+    243.516,
+    181.131,
+    15.234
+   ]
+  },
+  "meshes": 121,
+  "materials": [
+   "Metal",
+   "Concrete",
+   "Black",
+   "White",
+   "BlackGlass",
+   "Light",
+   "MetalRusty"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  9d3131591d2745a8a2d6409c7ca8f1eb.fbx"
+  ],
+  "credit": {
+   "uid": "f56a6e034cf04e65bba860246ab9aa1e",
+   "title": "Monorail",
+   "author": "iedalton",
+   "authorUrl": "https://sketchfab.com/iedalton",
+   "url": "https://sketchfab.com/3d-models/monorail-f56a6e034cf04e65bba860246ab9aa1e",
+   "license": "CC Attribution"
+  }
+ },
+ "koi": {
+  "bounds": {
+   "min": [
+    -3.136,
+    -1.179,
+    -1.155
+   ],
+   "max": [
+    3.255,
+    1.714,
+    1.19
+   ]
+  },
+  "meshes": 1,
+  "materials": [
+   "SimplygonCastMaterial"
+  ],
+  "animations": [
+   "MorphBake"
+  ],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  root"
+  ],
+  "credit": {
+   "uid": "236859b809984f52b70c94fd040b9c59",
+   "title": "Koi Fish",
+   "author": "7plus",
+   "authorUrl": "https://sketchfab.com/7plus",
+   "url": "https://sketchfab.com/3d-models/koi-fish-236859b809984f52b70c94fd040b9c59",
+   "license": "CC Attribution"
+  }
+ },
+ "butterfly": {
+  "bounds": {
+   "min": [
+    -0.06,
+    0,
+    -0.05
+   ],
+   "max": [
+    0.06,
+    0.051,
+    0.038
+   ]
+  },
+  "meshes": 1,
+  "materials": [
+   "material_0"
+  ],
+  "animations": [
+   "Animation"
+  ],
+  "skins": 1,
+  "topNodes": [
+   "Sketchfab_model",
+   "  root"
+  ],
+  "credit": {
+   "uid": "80f8d9a6dadc411e89ca366cb0cfb0d9",
+   "title": "Animated Flying Fluttering Butterfly Loop",
+   "author": "LasquetiSpice",
+   "authorUrl": "https://sketchfab.com/LasquetiSpice",
+   "url": "https://sketchfab.com/3d-models/animated-flying-fluttering-butterfly-loop-80f8d9a6dadc411e89ca366cb0cfb0d9",
+   "license": "CC Attribution"
+  }
+ },
+ "seagull": {
+  "bounds": {
+   "min": [
+    5.618,
+    0.829,
+    7.527
+   ],
+   "max": [
+    20.326,
+    9.921,
+    20.207
+   ]
+  },
+  "meshes": 2,
+  "materials": [
+   "Seagull_m"
+  ],
+  "animations": [
+   "Take 001"
+  ],
+  "skins": 4,
+  "topNodes": [
+   "Sketchfab_model",
+   "  a1c02e7101cb4c39b4bc90e8da607759.fbx"
+  ],
+  "credit": {
+   "uid": "73aed843190a4dfda55f2b65cc0f8d63",
+   "title": "Seagulls animated",
+   "author": "deathcow",
+   "authorUrl": "https://sketchfab.com/deathcow",
+   "url": "https://sketchfab.com/3d-models/seagulls-animated-73aed843190a4dfda55f2b65cc0f8d63",
+   "license": "CC Attribution"
+  }
+ },
+ "jellyfish": {
+  "bounds": {
+   "min": [
+    -4.601,
+    -8.841,
+    -2.995
+   ],
+   "max": [
+    5.837,
+    0.294,
+    3.945
+   ]
+  },
+  "meshes": 3,
+  "materials": [
+   "Crystal-jelly_tentacle",
+   "Crystal-jelly_bell2"
+  ],
+  "animations": [
+   "200"
+  ],
+  "skins": 1,
+  "topNodes": [
+   "Sketchfab_model",
+   "  root"
+  ],
+  "credit": {
+   "uid": "38ac0d91213d447eb3366f615298ce8f",
+   "title": "Crystal Jellyfish (Leptomedusae)",
+   "author": "n-",
+   "authorUrl": "https://sketchfab.com/n-",
+   "url": "https://sketchfab.com/3d-models/crystal-jellyfish-leptomedusae-38ac0d91213d447eb3366f615298ce8f",
+   "license": "CC Attribution"
+  }
+ },
+ "deckchair": {
+  "bounds": {
+   "min": [
+    -2608.354,
+    0.172,
+    -722.325
+   ],
+   "max": [
+    2608.354,
+    2187.701,
+    1013.287
+   ]
+  },
+  "meshes": 7,
+  "materials": [
+   "Stand",
+   "Umbrella",
+   "Metal",
+   "StandA222",
+   "Chair_Fabric",
+   "ChairWooden",
+   "Backdrop"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  DeckChairWithParasolMAIN.fbx"
+  ],
+  "credit": {
+   "uid": "b396d4de963e49f68692d53d236bfe57",
+   "title": "Deck Chair & Parasol FBX Low Poly FREE",
+   "author": "LadyLionStudios",
+   "authorUrl": "https://sketchfab.com/LadyLionStudios",
+   "url": "https://sketchfab.com/3d-models/deck-chair-parasol-fbx-low-poly-free-b396d4de963e49f68692d53d236bfe57",
+   "license": "CC Attribution"
+  }
+ },
+ "sailboat": {
+  "bounds": {
+   "min": [
+    -252.641,
+    -237.876,
+    -824.031
+   ],
+   "max": [
+    253.278,
+    2203.093,
+    866.276
+   ]
+  },
+  "meshes": 1,
+  "materials": [
+   "01_-_Default"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  cb932ba4034643229ae0ba7c02f6db1f.fbx"
+  ],
+  "credit": {
+   "uid": "76d0b1e24be14d2f9a524bfce3001aeb",
+   "title": "Sailboat",
+   "author": "sergeif",
+   "authorUrl": "https://sketchfab.com/sergeif",
+   "url": "https://sketchfab.com/3d-models/sailboat-76d0b1e24be14d2f9a524bfce3001aeb",
+   "license": "CC Attribution"
+  }
+ }
+}

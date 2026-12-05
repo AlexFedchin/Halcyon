@@ -1,0 +1,86 @@
+// Smoke test + screenshot tour: boots the real game offscreen, visits places at chosen days and
+// times through the test hooks (window.__H) and saves screenshots to tools/out/. Fails (exit 1)
+// if the game doesn't boot or logs errors.
+//   npx electron tools/smoke.js                 all shots
+//   npx electron tools/smoke.js plaza dome      only shots whose name contains these
+//   SMOKE_SIZE=1920x1080 SMOKE_QUALITY=ultra npx electron tools/smoke.js
+const { app, BrowserWindow, ipcMain, protocol, net } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { pathToFileURL } = require('url');
+const ROOT = path.join(__dirname, '..');
+const APP_DIR = path.join(ROOT, 'app');
+const OUT = path.join(__dirname, 'out');
+process.env.HALCYON_LOG_DIR = path.join(OUT, 'logs');
+const { registerIpc } = require('../electron/ipc');
+
+app.commandLine.appendSwitch('ignore-gpu-blocklist');
+app.commandLine.appendSwitch('force_high_performance_gpu');
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
+fs.mkdirSync(OUT, { recursive: true });
+const filters = process.argv.slice(2).filter((a) => !a.startsWith('-') && !a.endsWith('.js') && a !== '.');
+
+// name, day, hour, x, z, yaw, pitch, [y]
+const SHOTS = [
+  ['menu', 0],
+  ['plaza_morning', 1, 9.2, 22, 38, 0.55, -0.02],
+  ['plaza_fountain', 1, 11, -8, 30, -0.25, 0.05],
+  ['lodge', 1, 16.5, -48, 66, 0.55, -0.05],
+  ['meadow', 1, 10.5, 250, 40, -1.4, 0.02],
+  ['skywalk', 1, 13, 40, -195, 0.1, 0.18],
+  ['skywalk_bridge', 1, 14, 30, -255, 2.4, -0.05, 'deck'],
+  ['dome_outside', 1, 15, 215, -140, -1.1, 0.12],
+  ['dome_inside', 1, 12, 258, -178, 0.9, 0.12],
+  ['lagoon', 2, 17.2, 190, 245, -0.75, 0.02],
+  ['waterfall', 2, 12, 140, 300, 1.6, 0.12],
+  ['grove', 4, 11, -250, -15, 1.7, 0.0],
+  ['spire', 5, 15.5, -300, -215, 0.0, 0.25],
+  ['dusk_plaza', 1, 19.4, 22, 38, 0.55, 0.0],
+  ['night1', 1, 23, 20, 50, 0.8, 0.0],
+  ['night4_grove', 4, 23, -220, -12, 1.6, 0.0],
+  ['day5_storm', 5, 15, 30, 40, 0.3, 0.05],
+  ['turbine', 1, 11, 360, 175, 0.05, 0.2],
+  ['entity_attendant', 3, 22.5, 20, 50, 0.8, 0.05, null, "{const g=__H.game; const m=g.entities.mannequins[0]; const p=g.player.pos; m.obj.position.set(p.x-Math.sin(0.8)*4, p.y, p.z-Math.cos(0.8)*4); m.obj.visible=true; m.mode='statue'; g.player.flashOn=true;}"],
+  ['entity_creature', 4, 22.5, -220, -12, 1.6, 0.1, null, "{const g=__H.game; const c=g.entities.creature; const p=g.player.pos; c.obj.position.set(p.x-Math.sin(1.6)*6, g.world.terrain.height(p.x-Math.sin(1.6)*6,p.z-Math.cos(1.6)*6), p.z-Math.cos(1.6)*6); c.obj.rotation.y=1.6; c.obj.visible=true; c.state='wander'; g.entities.anim(c,'roar',0); c.mixer.update(0.8); g.player.flashOn=true; g.entities.active=false;}"],
+  ['pier_beacon', 2, 16, 300, 368, 0.85, 0.05],
+];
+
+let win = null;
+const ipc = registerIpc({ ipcMain, app, getWindow: () => win });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+app.whenReady().then(async () => {
+  protocol.handle('app', (req) => {
+    const rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, '');
+    return net.fetch(pathToFileURL(path.join(APP_DIR, rel)).toString());
+  });
+  const [w, h] = (process.env.SMOKE_SIZE || '1600x900').split('x').map(Number);
+  win = new BrowserWindow({ width: w, height: h, show: false, webPreferences: { preload: path.join(ROOT, 'electron', 'preload.js'), contextIsolation: true, offscreen: true, backgroundThrottling: false } });
+  win.webContents.setAudioMuted(true);
+  const errors = [];
+  win.webContents.on('console-message', (e) => { if (e.level === 'error') errors.push(e.message); if (e.level === 'warning' && !/GPU stall|THREE.WebGLRenderer|precision/.test(e.message)) console.log('  warn:', e.message.slice(0, 300)); });
+  win.webContents.on('render-process-gone', (_e, d) => errors.push('renderer gone: ' + d.reason));
+  const t0 = Date.now();
+  await win.loadURL(`app://halcyon/index.html?test&quality=${process.env.SMOKE_QUALITY || 'high'}`);
+  let ok = false;
+  for (let i = 0; i < 400; i++) { try { if (await win.webContents.executeJavaScript('!!window.__H')) { ok = true; break; } } catch { /* loading */ } await sleep(500); }
+  console.log(ok ? `booted in ${((Date.now() - t0) / 1000).toFixed(1)} s` : 'BOOT FAILED');
+  if (!ok) { console.log(errors.join('\n')); await ipc.close(); app.exit(1); return; }
+  const js = (c) => win.webContents.executeJavaScript(c);
+  for (const s of SHOTS) {
+    const [name, day, hour, x, z, yaw, pitch, ymode, extra] = s;
+    if (filters.length && !filters.some((f) => name.includes(f))) continue;
+    if (day) {
+      await js(`__H.freeze(true); __H.start(${day}); __H.time(${hour}); __H.at(${x}, ${z}, ${yaw}, ${pitch}${ymode === 'deck' ? ', null' : ''}); ${extra || ''}; __H.frames(40); __H.freeze(false);`);
+    }
+    await sleep(day ? 1500 : 4000);
+    const img = await win.webContents.capturePage();
+    fs.writeFileSync(path.join(OUT, name + '.png'), img.toPNG());
+    const st = await js('JSON.stringify(__H.state())');
+    console.log(`shot ${name}  ${st}`);
+  }
+  console.log(errors.length ? `ERRORS (${errors.length}):\n` + [...new Set(errors)].slice(0, 20).join('\n') : 'no console errors');
+  await ipc.close();
+  app.exit(errors.length ? 1 : 0);
+});

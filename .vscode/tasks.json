@@ -1,0 +1,9 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "prelaunch", "type": "shell", "command": "node scripts/prelaunch.mjs", "problemMatcher": [] },
+    { "label": "Play Halcyon", "type": "shell", "command": "node scripts/prelaunch.mjs && npx electron .", "group": { "kind": "build", "isDefault": true }, "problemMatcher": [] },
+    { "label": "Build portable .exe", "type": "shell", "command": "npm run dist", "problemMatcher": [] },
+    { "label": "Screenshot tour", "type": "shell", "command": "npm run smoke", "problemMatcher": [] }
+  ]
+}

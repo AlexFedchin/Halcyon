@@ -1,0 +1,55 @@
+{
+  "name": "halcyon",
+  "productName": "Halcyon",
+  "version": "1.0.0",
+  "description": "Halcyon - a Frutiger Aero exploration game where paradise slowly turns to dread.",
+  "author": "Halcyon contributors",
+  "license": "MIT",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "start": "node scripts/prelaunch.mjs && electron .",
+    "play": "electron .",
+    "dist": "node scripts/build.mjs && electron-builder --win portable --x64 --publish never",
+    "smoke": "node scripts/build.mjs && electron tools/smoke.js"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "electron": "^45.2.3",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.28.2",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6",
+    "three": "^0.187.0",
+    "three-mesh-bvh": "^0.10.0"
+  },
+  "build": {
+    "appId": "com.halcyon.game",
+    "productName": "Halcyon",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "app/**/*",
+      "!app/build/*.map",
+      "package.json"
+    ],
+    "asar": true,
+    "asarUnpack": [],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "portable"
+      ]
+    },
+    "portable": {
+      "artifactName": "Halcyon-${version}-portable.exe"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+ "steps": {
+  "grass": 8,
+  "concrete": 8,
+  "wood": 8,
+  "metal": 8,
+  "water": 8,
+  "sand": 8
+ }
+}

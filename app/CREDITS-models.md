@@ -1,0 +1,28 @@
+# 3D model credits
+
+All models from Sketchfab, used under Creative Commons Attribution 4.0 (CC BY 4.0) unless noted.
+
+- **Realistic Palm Tree 2 Free** by [NextSpring](https://sketchfab.com/NextSpring) - https://sketchfab.com/3d-models/realistic-palm-tree-2-free-d05c8ffb6ec64a7184c4b673e21f7224 - CC Attribution (used as `palms`)
+- **Coconut Palm** by [evolveduk](https://sketchfab.com/evolveduk) - https://sketchfab.com/3d-models/coconut-palm-26e787f2ff2e4c0fb004c3b0210805a3 - CC Attribution (used as `coconut`)
+- **Tropical Plants Pack M02P** by [mozzarellaARC](https://sketchfab.com/mozzarellaARC) - https://sketchfab.com/3d-models/tropical-plants-pack-m02p-2f093afb792742438f0f7ba7eaab90f0 - CC Attribution (used as `tropical`)
+- **Realistic Trees Collection** by [jungle_jim](https://sketchfab.com/jungle_jim) - https://sketchfab.com/3d-models/realistic-trees-collection-fe67c886eebf4bcb988d7c45e69995ad - CC Attribution (used as `trees`)
+- **3 English Oak Set (Quercus Robur) *Updated** by [Yag1z](https://sketchfab.com/Yag1z) - https://sketchfab.com/3d-models/3-english-oak-set-quercus-robur-updated-750fac732a8c453e9dd748f1396275fa - CC Attribution (used as `deadoaks`)
+- **Real Bush** by [marblesstudio](https://sketchfab.com/marblesstudio) - https://sketchfab.com/3d-models/real-bush-62618c3260b142cfb7ef499d75a8d21a - CC Attribution (used as `grassbush`)
+- **fern grass 02** by [POLYSCAN3D](https://sketchfab.com/POLYSCAN3D) - https://sketchfab.com/3d-models/fern-grass-02-93d1f6a261e24b8394d0ea41cf985ef9 - CC Attribution (used as `fern`)
+- **Some Foliage** by [soidev](https://sketchfab.com/soidev) - https://sketchfab.com/3d-models/some-foliage-5e806681504a4642a16a59c057d34e8d - CC Attribution (used as `foliage`)
+- **Water lily** by [MariiaMelnik](https://sketchfab.com/MariiaMelnik) - https://sketchfab.com/3d-models/water-lily-04dd636204cd4b0db45a4fc82efa4385 - CC Attribution (used as `lily`)
+- **Monstera Deliciosa Potted Mid-Century plant** by [ChubbyPanda](https://sketchfab.com/ChubbyPanda) - https://sketchfab.com/3d-models/monstera-deliciosa-potted-mid-century-plant-1ab9bf841df04c07b1819be596327629 - CC Attribution (used as `monstera`)
+- **Rocks Set Stone Collection Scan** by [perz_scans](https://sketchfab.com/perz_scans) - https://sketchfab.com/3d-models/rocks-set-stone-collection-scan-b45a40fd145c4b9ba7bc5351d344db17 - CC Attribution (used as `rocks`)
+- **Cliff Rock Boulder Field** by [perz_scans](https://sketchfab.com/perz_scans) - https://sketchfab.com/3d-models/cliff-rock-boulder-field-d1f2ce6f71aa4c19adbdc541cc888194 - CC Attribution (used as `cliff`)
+- **Animated Wind Turbine** by [glowbox3d](https://sketchfab.com/glowbox3d) - https://sketchfab.com/3d-models/animated-wind-turbine-e0678e6615a74ed29c1376a591262159 - CC Attribution (used as `turbine`)
+- **Modern Bench 1** by [luca3d](https://sketchfab.com/luca3d) - https://sketchfab.com/3d-models/modern-bench-1-caa4515e36444e4c8c100296463e83c1 - CC Attribution (used as `bench`)
+- **Modern LED Solar Street Light FREE Low Poly** by [LadyLionStudios](https://sketchfab.com/LadyLionStudios) - https://sketchfab.com/3d-models/modern-led-solar-street-light-free-low-poly-1a7b3b671f1149268af9aab207e3fbee - CC Attribution (used as `streetlight`)
+- **Nightmare Creature 1#** by [Rodolfoisreal1423](https://sketchfab.com/Rodolfoisreal1423) - https://sketchfab.com/3d-models/nightmare-creature-1-9fb509d207d744babeb5d87a486f7de1 - CC Attribution (used as `creature`)
+- **Wooden Mannequin For Artist** by [3DE_Study](https://sketchfab.com/3DE_Study) - https://sketchfab.com/3d-models/wooden-mannequin-for-artist-5ec2b9d9313a4a53b8b217605b928994 - CC Attribution (used as `mannequin`)
+- **Monorail** by [iedalton](https://sketchfab.com/iedalton) - https://sketchfab.com/3d-models/monorail-f56a6e034cf04e65bba860246ab9aa1e - CC Attribution (used as `monorail`)
+- **Koi Fish** by [7plus](https://sketchfab.com/7plus) - https://sketchfab.com/3d-models/koi-fish-236859b809984f52b70c94fd040b9c59 - CC Attribution (used as `koi`)
+- **Animated Flying Fluttering Butterfly Loop** by [LasquetiSpice](https://sketchfab.com/LasquetiSpice) - https://sketchfab.com/3d-models/animated-flying-fluttering-butterfly-loop-80f8d9a6dadc411e89ca366cb0cfb0d9 - CC Attribution (used as `butterfly`)
+- **Seagulls animated** by [deathcow](https://sketchfab.com/deathcow) - https://sketchfab.com/3d-models/seagulls-animated-73aed843190a4dfda55f2b65cc0f8d63 - CC Attribution (used as `seagull`)
+- **Crystal Jellyfish (Leptomedusae)** by [n-](https://sketchfab.com/n-) - https://sketchfab.com/3d-models/crystal-jellyfish-leptomedusae-38ac0d91213d447eb3366f615298ce8f - CC Attribution (used as `jellyfish`)
+- **Deck Chair & Parasol FBX Low Poly FREE** by [LadyLionStudios](https://sketchfab.com/LadyLionStudios) - https://sketchfab.com/3d-models/deck-chair-parasol-fbx-low-poly-free-b396d4de963e49f68692d53d236bfe57 - CC Attribution (used as `deckchair`)
+- **Sailboat** by [sergeif](https://sketchfab.com/sergeif) - https://sketchfab.com/3d-models/sailboat-76d0b1e24be14d2f9a524bfce3001aeb - CC Attribution (used as `sailboat`)

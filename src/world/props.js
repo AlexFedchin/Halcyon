@@ -1,0 +1,271 @@
+// Props from Sketchfab: lamps, benches, deck chairs, potted plants, wind turbines, sailboats and
+// the monorail train. Plus the glossy info screens whose messages change as the days go wrong.
+import * as THREE from 'three';
+import { loadGLB, extractVariants, scaleVariant, normalizeScene } from '../core/assets.js';
+import { register, registerTree } from '../render/materials.js';
+import { PATHS, PLACES } from './map.js';
+import { polyDist } from './terrainGen.js';
+import { rng } from '../core/noise.js';
+import { M } from './palette.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+function instance(v, items, parent, { cast = true } = {}) {
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), p = new THREE.Vector3();
+  for (const part of v.parts) {
+    register(part.material);
+    const im = new THREE.InstancedMesh(part.geometry, part.material, items.length);
+    items.forEach((it, k) => im.setMatrixAt(k, m4.compose(p.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.ry || 0), s.setScalar(it.s || 1))));
+    im.castShadow = cast; im.receiveShadow = true;
+    im.computeBoundingSphere();
+    parent.add(im);
+  }
+}
+
+export async function buildProps(ctx, structs) {
+  const { scene, terrain, collision } = ctx;
+  const group = new THREE.Group();
+  group.name = 'props';
+  scene.add(group);
+  const r = rng(77);
+  const out = { lamps: [], turbines: [], boats: [], train: null, mixers: [], signs: [] };
+
+  const [lightG, benchG, chairG, monsteraG, turbineG, boatG, trainG] = await Promise.all(
+    ['streetlight', 'bench', 'deckchair', 'monstera', 'turbine', 'sailboat', 'monorail'].map(loadGLB));
+
+  // ── street lamps + benches along walkways ──
+  const lampV = extractVariants(lightG, { whole: true, exclude: ['Sphere_9', 'Plane_2', 'Object_22', 'Object_8'] }).map((v) => scaleVariant(v, 6.2))[0];
+  const benchV = extractVariants(benchG, { whole: true }).map((v) => scaleVariant(v, 0.46))[0];
+  benchV.parts.forEach((p) => p.geometry.scale(1.35, 1, 1.35)); // the model is a little small for its height
+  const lamps = [], benches = [];
+  for (const path of PATHS) {
+    if (!path.samples) continue;
+    for (let i = 3; i < path.samples.length - 2; i += 14) {
+      const [x, y, z] = path.samples[i];
+      const [x2, , z2] = path.samples[i + 1];
+      const dx = x2 - x, dz = z2 - z, l = Math.hypot(dx, dz) || 1;
+      const side = (i / 14) % 2 ? 1 : -1;
+      const off = path.w / 2 + 0.9;
+      const lx = x - dz / l * off * side, lz = z + dx / l * off * side;
+      const ly = terrain.height(lx, lz);
+      if (ly < 0.5) continue;
+      // the lamp head faces the walkway
+      lamps.push({ x: lx, y: ly - 0.05, z: lz, ry: Math.atan2(dx, dz) + (side > 0 ? Math.PI / 2 : -Math.PI / 2) });
+      const headOff = 1.2;
+      out.lamps.push({ x: lx + dz / l * headOff * side * 0.3, y: ly + 6.0, z: lz - dx / l * headOff * side * 0.3, kind: 'street', color: 0xdff4ff });
+      collision.addCylinder(lx, ly, lz, 0.12, 5.5, 6);
+      if ((i / 14) % 3 === 1) {
+        const bx = x + dz / l * (off + 0.2) * side, bz = z - dx / l * (off + 0.2) * side;
+        benches.push({ x: bx, y: terrain.height(bx, bz), z: bz, ry: Math.atan2(dx, dz) + (side > 0 ? -Math.PI / 2 : Math.PI / 2) });
+      }
+    }
+  }
+  for (const s of structs.plantSpots) if (s.kind === 'bench') benches.push({ x: s.x, y: s.y, z: s.z, ry: s.ry });
+  instance(lampV, lamps, group);
+  instance(benchV, benches, group);
+  for (const b of benches) collision.addBox(b.x, b.y + 0.25, b.z, 1.6, 0.5, 0.6, b.ry);
+
+  // ── deck chairs & parasols ──
+  const chairV = extractVariants(chairG, { whole: true, exclude: ['Plane', 'Backdrop'] }).map((v) => scaleVariant(v, 2.4))[0];
+  const chairs = structs.plantSpots.filter((s) => s.kind === 'deckchair').map((s) => ({ x: s.x, y: s.y, z: s.z, ry: s.ry ?? r() * 6 }));
+  instance(chairV, chairs, group);
+
+  // ── potted monstera ──
+  const monV = extractVariants(monsteraG, { whole: true }).map((v) => scaleVariant(v, 1.5))[0];
+  instance(monV, structs.plantSpots.filter((s) => s.kind === 'monstera').map((s) => ({ ...s, ry: r() * 6 })), group);
+
+  // ── wind turbines on the meadow hills ──
+  const tspots = [[300, -10], [345, 20], [395, 45], [330, 110], [385, 120], [275, 70], [430, 95], [360, -50]];
+  const tScene = turbineG.scene;
+  tScene.updateMatrixWorld(true);
+  for (const [tx, tz] of tspots) {
+    const ty = terrain.height(tx, tz);
+    if (ty < 1) continue;
+    const t = normalizeScene(tScene.clone(true), 46);
+    t.position.set(tx, ty - 0.3, tz);
+    t.rotation.y = -0.6 + r() * 0.3; // facing the prevailing wind
+    t.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    registerTree(t);
+    const blades = t.getObjectByName('Blades');
+    group.add(t);
+    collision.addCylinder(tx, ty, tz, 1.4, 30, 10);
+    out.turbines.push({ obj: t, blades, speed: 0.9 + r() * 0.4, x: tx, z: tz, y: ty });
+  }
+  // blades rotate about their hub: find the hub axis from the blades' bounds once
+  for (const tb of out.turbines) {
+    if (!tb.blades) continue;
+    tb.obj.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(tb.blades);
+    const c = box.getCenter(new THREE.Vector3());
+    // re-parent the blades under a pivot at the hub centre
+    const pivot = new THREE.Group();
+    tb.blades.parent.add(pivot);
+    pivot.position.copy(tb.blades.parent.worldToLocal(c.clone()));
+    pivot.updateMatrixWorld(true);
+    pivot.attach(tb.blades);
+    tb.pivot = pivot;
+    pivot.updateMatrixWorld(true);
+    // the rotor spins around the nacelle's forward axis: the thinnest dimension of the blades' box
+    const size = box.getSize(new THREE.Vector3());
+    const local = new THREE.Vector3();
+    const inv = new THREE.Matrix4().copy(pivot.matrixWorld).invert();
+    const axisW = size.x < size.z ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+    local.copy(axisW).transformDirection(inv).normalize();
+    tb.axis = local;
+  }
+
+  // ── sailboats ──
+  const boatV = normalizeScene(boatG.scene, 12);
+  registerTree(boatV);
+  for (const [bx, bz, ry] of [[205, 330, 0.4], [270, 280, 2.2], [345, 410, 1.1], [520, 300, -0.5], [-560, 120, 2.6]]) {
+    const b = boatV.clone(true);
+    b.position.set(bx, -0.6, bz);
+    b.rotation.y = ry;
+    b.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    group.add(b);
+    out.boats.push({ obj: b, phase: r() * 10, x: bx, z: bz, ry });
+  }
+
+  // ── the monorail train: two cars ──
+  if (structs.monorail) {
+    trainG.scene.updateMatrixWorld(true);
+    const car = new THREE.Group();
+    const src = trainG.scene.clone(true);
+    src.updateMatrixWorld(true);
+    const keep = [];
+    src.traverse((o) => {
+      if (!o.isMesh) return;
+      const b = new THREE.Box3().setFromObject(o);
+      if ((b.min.y + b.max.y) / 2 > 135) keep.push(o);
+    });
+    for (const o of keep) { const m = o.clone(); m.applyMatrix4(o.matrixWorld); m.matrix.identity(); car.add(m); }
+    // bake world transforms
+    car.children.forEach((m) => { m.geometry = m.geometry.clone(); m.updateMatrix(); m.geometry.applyMatrix4(m.matrix); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); });
+    {
+      const byMat = new Map();
+      for (const m of car.children) { if (!byMat.has(m.material)) byMat.set(m.material, []); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry; for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); byMat.get(m.material).push(g); }
+      car.clear();
+      for (const [mat, list] of byMat) { const same = list.filter((g) => Object.keys(g.attributes).length === Object.keys(list[0].attributes).length); const mg = mergeGeometries(same, false); if (mg) car.add(new THREE.Mesh(mg, mat)); }
+    }
+    const norm = normalizeScene(car, 3.6);
+    registerTree(norm);
+    norm.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    const train = new THREE.Group();
+    const c1 = norm, c2 = norm.clone(true);
+    train.add(c1, c2);
+    group.add(train);
+    out.train = { cars: [c1, c2], t: 0.1, speed: 1, curve: structs.monorail.curve, track: structs.monorail.track, len: structs.monorail.length };
+  }
+
+  // ── info screens ──
+  for (const s of structs.signs) out.signs.push(makeSign(s, group));
+  return out;
+}
+
+// ── signage ─────────────────────────────────────────────────────────────────
+const SIGN_TEXT = {
+  welcome: ['Welcome to Halcyon', 'Breathe. You are home.'],
+  station: ['Aero Line', 'Next train: 2 min'],
+  monitor: ['Good morning', 'Your day is planned.'],
+  skywalk: ['Skywalk Gardens', 'Ramp to all levels'],
+  biodome: ['Biodome', 'Every season, every day'],
+  kiosk: ['Fresh juice', 'Smile!'],
+};
+const SIGN_DECAY = [
+  null,
+  { welcome: ['Welcome to Halcyon', 'Breathe. You are home.'] },
+  { welcome: ['Welcome back to Halcyon', 'You have always been here.'], station: ['Aero Line', 'Next train: --'], monitor: ['Good morning', 'Your day is planned. Again.'] },
+  { welcome: ['WELCOME TO HALCYON', 'do not leave the paths'], station: ['Aero Line', 'SERVICE SUSPENDED'], monitor: ['Good night', 'it sees you when you run'], kiosk: ['Smile!', 'Smile!'], biodome: ['Biodome', 'everything grows back'] },
+  { welcome: ['STAY', 'STAY STAY STAY'], station: ['', 'there is no next train'], monitor: ['wake up', 'wake up wake up'], skywalk: ['up', 'it cannot climb'], biodome: ['', 'do not look away from them'], kiosk: ['', 'we were happy here'] },
+];
+
+function makeSign(s, parent) {
+  const can = document.createElement('canvas');
+  can.width = 512; can.height = Math.round(512 * s.h / s.w);
+  const tex = new THREE.CanvasTexture(can);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 1.4, roughness: 0.15, metalness: 0 });
+  register(mat);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.12, s.h + 0.12, 0.08), M.white);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), mat);
+  screen.position.z = 0.045;
+  const g = new THREE.Group();
+  g.add(frame, screen);
+  g.position.set(s.x, s.y, s.z);
+  g.rotation.y = s.ry || 0;
+  frame.castShadow = true;
+  parent.add(g);
+  const sign = { ...s, can, tex, mat, group: g };
+  drawSign(sign, 0);
+  return sign;
+}
+
+export function drawSign(sign, day, glitch = 0) {
+  const { can } = sign;
+  const c = can.getContext('2d');
+  const W = can.width, H = can.height;
+  let lines = SIGN_TEXT[sign.kind] || ['Halcyon', ''];
+  for (let d = 1; d <= day; d++) if (SIGN_DECAY[d] && SIGN_DECAY[d][sign.kind]) lines = SIGN_DECAY[d][sign.kind];
+  const late = day >= 3;
+  const g = c.createLinearGradient(0, 0, 0, H);
+  if (late) { g.addColorStop(0, '#1a0f12'); g.addColorStop(1, '#050304'); }
+  else { g.addColorStop(0, '#5fd3ff'); g.addColorStop(0.55, '#1b8fe0'); g.addColorStop(1, '#0d5aa8'); }
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  if (!late) {
+    // glossy highlight and a bubble or two
+    const hl = c.createLinearGradient(0, 0, 0, H * 0.5);
+    hl.addColorStop(0, 'rgba(255,255,255,0.55)'); hl.addColorStop(1, 'rgba(255,255,255,0.05)');
+    c.fillStyle = hl; c.beginPath(); c.ellipse(W / 2, 0, W * 0.75, H * 0.48, 0, 0, Math.PI * 2); c.fill();
+    for (let i = 0; i < 6; i++) {
+      const bx = (i * 97 % W), by = H * (0.55 + (i * 37 % 40) / 100), br = 6 + (i * 13 % 18);
+      c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 2; c.beginPath(); c.arc(bx, by, br, 0, Math.PI * 2); c.stroke();
+    }
+  }
+  c.textAlign = 'center';
+  c.fillStyle = late ? '#e8d6d6' : '#ffffff';
+  c.shadowColor = late ? 'rgba(255,40,40,0.5)' : 'rgba(0,40,90,0.45)'; c.shadowBlur = 8;
+  c.font = `300 ${Math.round(H * 0.28)}px "Segoe UI", sans-serif`;
+  c.fillText(lines[0], W / 2, H * 0.47);
+  c.font = `400 ${Math.round(H * 0.15)}px "Segoe UI", sans-serif`;
+  c.fillText(lines[1], W / 2, H * 0.75);
+  if (glitch > 0) {
+    for (let i = 0; i < 12 * glitch; i++) {
+      const y = Math.random() * H, h = 2 + Math.random() * 10;
+      c.drawImage(can, 0, y, W, h, (Math.random() - 0.5) * 60 * glitch, y, W, h);
+    }
+  }
+  sign.tex.needsUpdate = true;
+}
+
+export function updateProps(props, dt, t, decay, day) {
+  for (const tb of props.turbines) {
+    if (!tb.pivot) continue;
+    // turbines slow and stall as Halcyon fails; on the last day they turn backwards
+    const target = day >= 5 ? -0.25 : day >= 4 ? 0.05 : 1.2 * tb.speed * (1 - decay * 0.6);
+    tb.cur = (tb.cur ?? target) + (target - (tb.cur ?? target)) * Math.min(1, dt * 0.2);
+    tb.pivot.rotateOnAxis(tb.axis, tb.cur * dt);
+  }
+  for (const b of props.boats) {
+    b.obj.position.y = -0.6 + Math.sin(t * 0.8 + b.phase) * 0.18;
+    b.obj.rotation.z = Math.sin(t * 0.6 + b.phase) * 0.04;
+    b.obj.rotation.x = Math.sin(t * 0.7 + b.phase * 1.3) * 0.03;
+  }
+  const tr = props.train;
+  if (tr) {
+    const v = day >= 4 ? 0 : day >= 3 ? 5 : 14; // m/s; stopped from day 4
+    tr.speed += (v - tr.speed) * Math.min(1, dt * 0.3);
+    tr.t = (tr.t + tr.speed * dt / tr.len) % 1;
+    const N = tr.track.length;
+    tr.cars.forEach((car, k) => {
+      const tt = (tr.t - k * 13.5 / tr.len + 1) % 1;
+      const f = tt * N, i = Math.floor(f) % N, j = (i + 1) % N, a = f - Math.floor(f);
+      const p = tr.track[i], q = tr.track[j];
+      car.position.set(p[0] + (q[0] - p[0]) * a, p[1] + (q[1] - p[1]) * a + 0.25, p[2] + (q[2] - p[2]) * a);
+      const ahead = tr.track[(i + 3) % N];
+      car.rotation.y = Math.atan2(-(ahead[2] - p[2]), ahead[0] - p[0]);
+    });
+    tr.pos = tr.cars[0].position;
+  }
+}
+
+export { PLACES, polyDist };
