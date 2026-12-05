@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halcyon changelog</title>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a studio changelog, factual, with the game's airy look
+   IDEA a release-notes binder for the island: one glass sheet per change, newest on top
+   PICTURE per entry, before/after sliders of the same in-game viewpoints, plus the measured numbers
+   COLOUR pale sky ground, white glass sheets, sky blue #1f8fe0 for after, grey for before, aqua accent
+   TYPE Segoe UI / Open Sans, light titles
+   LAYOUT header band with the entry index; each entry: summary + figures row, chart beside table, slider grid; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#eaf6ff,#071726);--ink:light-dark(#0c2a3b,#e3f1fa);--soft:light-dark(#4a6b7e,#9bb8ca);--glass:light-dark(rgba(255,255,255,.8),rgba(18,44,64,.78));--line:light-dark(rgba(12,42,59,.1),rgba(160,210,240,.14));--edge:light-dark(rgba(255,255,255,.95),rgba(140,200,240,.18));--after:#1f8fe0;--before:light-dark(#9aa9b3,#5d7181);--accent:#22c3c9;--shadow:light-dark(0 16px 44px rgba(0,60,110,.12),0 16px 44px rgba(0,0,0,.4))}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI","Open Sans",system-ui,sans-serif;overflow-x:clip}
+img{max-width:100%;display:block}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-weight:300;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(28px,3.6vw,40px)}
+h3{font-size:18px;font-weight:600;letter-spacing:0}
+p{margin:0}
+.top{background:linear-gradient(180deg,light-dark(#bfe6fb,#0b2236),var(--bg));display:grid;gap:14px}
+.brand{display:flex;align-items:center;gap:14px}
+.orb{width:34px;height:34px;border-radius:50%;flex:none;background:radial-gradient(circle at 34% 28%,#fff 0 12%,rgba(255,255,255,.4) 22%,transparent 40%),radial-gradient(circle at 50% 70%,#8ff0ff,#1aa5e3 55%,#0b5fa8);box-shadow:inset 0 -4px 10px rgba(0,60,120,.35),0 6px 18px rgba(25,167,224,.45)}
+.soft{color:var(--soft)}
+.index{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.index a{padding:8px 14px;border-radius:999px;background:var(--glass);border:1px solid var(--edge);text-decoration:none;color:inherit;font-size:14px}
+.entry{background:var(--glass);border:1px solid var(--edge);border-radius:22px;box-shadow:var(--shadow);padding:clamp(18px,3vw,36px);display:grid;gap:26px}
+.ehead{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:baseline}
+.tag{font-size:14px;color:var(--soft);white-space:nowrap}
+.summary{font-size:17px;max-width:62em}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:12px}
+.kpi{border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:grid;gap:2px}
+.kpi .v{font-size:clamp(26px,3vw,34px);font-weight:300;white-space:nowrap}
+.kpi .v s{color:var(--before);text-decoration-thickness:1px;font-size:.7em;margin-right:6px}
+.kpi .v b{font-weight:400;color:var(--after)}
+.kpi span{font-size:14px;color:var(--soft)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,3vw,40px)}
+.chart{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:9.5em minmax(0,1fr) 3.4em;gap:10px;align-items:center;font-size:14px}
+.track{height:12px;border-radius:6px;background:var(--line);position:relative}
+.bar{position:absolute;inset:0 auto 0 0;border-radius:6px;background:var(--accent)}
+.bar.neg{background:var(--before)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend{display:flex;gap:16px;font-size:14px;color:var(--soft);flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.dumb{display:grid;gap:9px}
+.drow{display:grid;grid-template-columns:8.5em minmax(0,1fr) 6.2em;gap:10px;align-items:center;font-size:14px}
+.dline{position:relative;height:14px}
+.dline::before{content:"";position:absolute;left:0;right:0;top:6px;height:2px;background:var(--line)}
+.seg{position:absolute;top:6px;height:2px;background:var(--after);opacity:.5}
+.dot{position:absolute;top:1px;width:12px;height:12px;border-radius:50%;margin-left:-6px}
+ul.changes{margin:0;padding-left:1.15em;display:grid;gap:8px}
+.sliders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.cmp{margin:0;display:grid;gap:8px}
+.frame{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;box-shadow:var(--shadow);--p:50%;touch-action:pan-y;background:#cfe6f5}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none}
+.frame .b{clip-path:inset(0 calc(100% - var(--p)) 0 0)}
+.frame .h{position:absolute;top:0;bottom:0;left:var(--p);width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.4);pointer-events:none}
+.frame .h::after{content:"";position:absolute;top:50%;left:50%;width:30px;height:30px;margin:-15px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.frame input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.frame .lb{position:absolute;top:10px;padding:3px 9px;border-radius:8px;background:rgba(0,20,40,.55);color:#fff;font-size:13px;pointer-events:none}
+.frame .lb.l{left:10px}.frame .lb.r{right:10px}
+.frame button.fs{position:absolute;right:10px;bottom:10px;width:44px;height:44px;border-radius:12px;border:0;background:rgba(0,20,40,.55);color:#fff;font-size:18px;cursor:pointer;z-index:2}
+.frame button.fs:focus-visible,.frame input:focus-visible+.h{outline:2px solid #fff}
+.cmp figcaption{font-size:14px;color:var(--soft)}
+.note{border-left:3px solid var(--accent);padding:4px 0 4px 14px;font-size:15px}
+.lightbox{position:fixed;inset:0;background:rgba(2,10,18,.92);display:none;align-items:center;justify-content:center;z-index:10;padding:2vw}
+.lightbox.on{display:flex}
+.lightbox .frame{width:min(96vw,calc(92vh*16/9))}
+.lightbox .close{position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:22px;cursor:pointer}
+code{font-family:Consolas,ui-monospace,monospace;font-size:14px;padding:1px 5px;border-radius:6px;background:var(--line);overflow-wrap:anywhere}
+@media(max-width:760px){.two,.sliders{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.row{grid-template-columns:7em minmax(0,1fr) 3em}.drow{grid-template-columns:6.5em minmax(0,1fr) 5.6em}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+  <div class="wrap" style="display:grid;gap:12px">
+    <div class="brand"><span class="orb"></span><h1>Halcyon changelog</h1></div>
+    <p class="soft">Every change to the game, newest first. Visual changes are shown with before/after sliders taken from the same in-game viewpoints; drag to compare, or open one full screen.</p>
+    <nav class="index" id="index"></nav>
+  </div>
+</header>
+
+<main class="band" style="padding-top:0">
+  <div class="wrap" style="display:grid;gap:28px">
+
+    <article class="entry" id="performance-pass">
+      <div class="ehead"><h2>Performance pass</h2><span class="tag">5 Dec 2026 · commit 5810f48</span></div>
+      <p class="summary">The game was limited by the processor issuing draw calls, not by the graphics card. Vegetation is now drawn in a few batches for the whole island, every shader is compiled during loading, and animals cost far less. Average frame rate at 1080p High went from 56 to 136 fps, and play no longer freezes for a second when it starts. Nothing was meant to change visually; the sliders below confirm it.</p>
+
+      <div class="kpis">
+        <div class="kpi"><div class="v"><s>56</s><b>136</b></div><span>average fps, walking route, 1080p High</span></div>
+        <div class="kpi"><div class="v"><s>21.7</s><b>9.9 ms</b></div><span>slowest 5% of frames</span></div>
+        <div class="kpi"><div class="v"><s>63</s><b>0</b></div><span>shaders compiled during play</span></div>
+        <div class="kpi"><div class="v"><s>~1300</s><b>~150</b></div><span>vegetation draw calls per pass</span></div>
+      </div>
+
+      <div class="two">
+        <section class="chart">
+          <h3>What each feature cost before the fix</h3>
+          <p class="soft" style="font-size:14px">Frames per second gained when that one feature was switched off, from 50 fps with everything on (plaza view, RTX 3070 Ti).</p>
+          <div id="ablate" style="display:grid;gap:8px;margin-top:6px"></div>
+          <p class="soft" style="font-size:14px">Halving the resolution gained only 5 fps: the bottleneck was the number of draws, not pixels.</p>
+        </section>
+        <section class="chart">
+          <h3>Frame rate along the test route</h3>
+          <div class="legend"><span><i style="background:var(--before)"></i>before</span><span><i style="background:var(--after)"></i>after</span></div>
+          <div class="dumb" id="legs"></div>
+          <p class="soft" style="font-size:14px">Measured with <code>tools/perf.js</code>: walking and sprinting through nine places in a visible 1920×1080 window.</p>
+        </section>
+      </div>
+
+      <section style="display:grid;gap:10px">
+        <h3>What changed</h3>
+        <ul class="changes">
+          <li>Vegetation: one near, mid and far instanced set per model variant for the whole island. Visible trees and plants are re-packed only when the view changes, instead of one draw per variant per map square.</li>
+          <li>Loading: before the menu appears, every object is shown and drawn once from several viewpoints, so shaders compile and textures upload during loading (about 2.7 s), not during play.</li>
+          <li>The flashlight no longer forces every shader to recompile when it is switched on or off.</li>
+          <li>Animals: 19 butterflies instead of 36; distant animals animate at 15 Hz and hide when out of range.</li>
+          <li>Loading check: all models, textures, sounds and music load; the session log shows no errors.</li>
+        </ul>
+      </section>
+
+      <section style="display:grid;gap:14px">
+        <h3>Same views, before and after</h3>
+        <div class="sliders" id="p1"></div>
+        <p class="note">Small differences come from moving clouds, wind and a few more distant trees now drawn in their simplified form; nothing was restyled.</p>
+      </section>
+    </article>
+
+  </div>
+</main>
+
+<div class="lightbox" id="lb" role="dialog" aria-modal="true" aria-label="Comparison, full screen"><button class="close" id="lbClose" aria-label="Close">×</button><div id="lbBody"></div></div>
+
+<script>
+{
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // entry index
+  document.getElementById('index').innerHTML = [...document.querySelectorAll('article.entry')].map((a) => `<a href="#${a.id}">${esc(a.querySelector('h2').textContent)}</a>`).join('');
+
+  // feature cost chart
+  const base = 50;
+  const ab = [['Vegetation', 83], ['Ambient occlusion', 79], ['Shadows', 71], ['Animals', 70], ['Buildings', 58], ['Bloom', 57], ['Effects', 57], ['Half resolution', 55], ['Water', 55], ['Grass', 48]];
+  const maxG = Math.max(...ab.map(([, v]) => v - base));
+  document.getElementById('ablate').innerHTML = ab.map(([k, v]) => {
+    const g = v - base;
+    return `<div class="row"><span>${esc(k)}</span><div class="track"><div class="bar${g < 0 ? ' neg' : ''}" style="width:${Math.max(2, Math.abs(g) / maxG * 100)}%"></div></div><span class="num">${g > 0 ? '+' : ''}${g}</span></div>`;
+  }).join('');
+
+  // route dumbbells
+  const legs = [['Plaza', 38, 87], ['Walk north', 49, 136], ['Skywalk', 56, 133], ['Meadow path', 55, 123], ['Turbines', 53, 129], ['Biodome', 56, 123], ['Lagoon', 53, 98], ['Grove', 63, 153], ['Spire foot', 64, 175]];
+  const lo = 0, hi = 180;
+  const x = (v) => ((v - lo) / (hi - lo) * 100).toFixed(1) + '%';
+  document.getElementById('legs').innerHTML = legs.map(([k, a, b]) => `<div class="drow"><span>${esc(k)}</span><div class="dline"><div class="seg" style="left:${x(a)};width:calc(${x(b)} - ${x(a)})"></div><div class="dot" style="left:${x(a)};background:var(--before)"></div><div class="dot" style="left:${x(b)};background:var(--after)"></div></div><span class="num">${a} → <b>${b}</b></span></div>`).join('');
+
+  // before/after sliders
+  const pairs = [['turbine', 'Turbine Meadow, day 1'], ['skywalk', 'Skywalk Gardens'], ['plaza_morning', 'Arrival Plaza, morning'], ['dome_outside', 'Biodome path'], ['decay1', 'Plaza walkway, day 1'], ['decay4', 'Plaza walkway, day 4'], ['meadow', 'Meadow path'], ['night1', 'Night 1 at the plaza']];
+  const frame = (id, name) => `<div class="frame" data-id="${id}"><img src="img/${id}-${name}-after.jpg" alt="After" draggable="false"><img class="b" src="img/${id}-${name}-before.jpg" alt="Before" draggable="false"><span class="lb l">Before</span><span class="lb r">After</span><input type="range" min="0" max="100" value="50" aria-label="Before/after position"><div class="h"></div><button class="fs" aria-label="Open full screen" data-name="${name}">⤢</button></div>`;
+  document.getElementById('p1').innerHTML = pairs.map(([n, cap]) => `<figure class="cmp">${frame('p1', n)}<figcaption>${esc(cap)}</figcaption></figure>`).join('');
+
+  const wire = (root) => root.querySelectorAll('.frame').forEach((f) => {
+    const r = f.querySelector('input');
+    r.addEventListener('input', () => f.style.setProperty('--p', r.value + '%'));
+  });
+  wire(document);
+
+  const lb = document.getElementById('lb'), body = document.getElementById('lbBody');
+  const close = () => { lb.classList.remove('on'); body.innerHTML = ''; };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button.fs');
+    if (!b || lb.contains(b)) return;
+    const f = b.closest('.frame');
+    body.innerHTML = frame(f.dataset.id, b.dataset.name);
+    body.querySelector('button.fs').remove();
+    const big = body.querySelector('.frame');
+    big.style.setProperty('--p', f.style.getPropertyValue('--p') || '50%');
+    big.querySelector('input').value = parseFloat(f.style.getPropertyValue('--p')) || 50;
+    wire(body);
+    lb.classList.add('on');
+    document.getElementById('lbClose').focus();
+  });
+  document.getElementById('lbClose').addEventListener('click', close);
+  lb.addEventListener('click', (e) => { if (e.target === lb) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+}
+</script>
+</body>
+</html>
