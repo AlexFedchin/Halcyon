@@ -2,7 +2,7 @@
 // per material by the Builder, and solid for the player via the collision BVH.
 import * as THREE from 'three';
 import { PLACES, MONORAIL } from './map.js';
-import { Builder, angDiff } from './builder.js';
+import { Builder, angDiff, setChrome } from './builder.js';
 import { M } from './palette.js';
 import { register } from '../render/materials.js';
 
@@ -46,7 +46,8 @@ export function getPads() {
 export function buildStructures(ctx) {
   const { scene, collision, terrain } = ctx;
   const B = new Builder(collision);
-  const out = { lamps: [], lights: [], interact: [], anim: [], sounds: [], treeSpots: [], plantSpots: [], signs: [], fountains: [], waterfalls: [], monorail: null, extras: new THREE.Group() };
+  setChrome(M.chrome);
+  const out = { rooms: [], lamps: [], lights: [], interact: [], anim: [], sounds: [], treeSpots: [], plantSpots: [], signs: [], fountains: [], waterfalls: [], monorail: null, extras: new THREE.Group() };
   scene.add(out.extras);
   M.white.userData.uvScale = 3; M.marble.userData.uvScale = 3; M.tiles.userData.uvScale = 2; M.wood.userData.uvScale = 2.5;
   M.concrete.userData.uvScale = 3; M.pool.userData.uvScale = 1.2; M.paving.userData.uvScale = 3; M.chrome.userData.uvScale = 2;
@@ -117,9 +118,9 @@ function plaza(B, out, terrain) {
   // glass info pavilion with screens
   const kx = x + 34, kz = z - 12;
   B.cyl(M.white, kx, y + 0.3, kz, 4.2, 4.2, 0.3, { seg: 48 });
-  B.cyl(M.glass, kx, y + 0.6, kz, 4, 4, 3.4, { seg: 48, open: true, uv: false, shadow: false });
+  B.glassRing(M.glass, kx, kz, 4, y + 0.6, y + 4.0, [[Math.PI, 0.3]]);
+  out.rooms.push({ kind: 'pavilion', x: kx, z: kz, y: y + 0.6 });
   B.cyl(M.white, kx, y + 4.0, kz, 4.6, 4.2, 0.5, { seg: 48 });
-  B.cyl(M.white, kx, y + 0.6, kz, 0.8, 0.8, 1.0, { seg: 24 });
   out.signs.push({ x: kx, y: y + 2.1, z: kz, ry: Math.PI / 2, w: 2.2, h: 1.25, kind: 'welcome' });
   // planters ring with palms
   for (let i = 0; i < 8; i++) {
@@ -162,49 +163,38 @@ function station(B, out, sx, sz, terrain) {
 // ── lodge ───────────────────────────────────────────────────────────────────
 function lodge(B, out) {
   const { x, z, y } = LODGE;
-  const W = 14, D = 9, H = 3.4;
-  // floor slab + wood floor
-  B.box(M.white, x, y + 0.1, z, W + 1, 0.5, D + 1);
-  B.box(M.wood, x, y + 0.36, z, W - 0.4, 0.04, D - 0.4, { uv: 2.5 });
-  // walls: back (north) solid, sides solid with door gap on the east, front glass with an opening
-  B.box(M.white, x, y + 0.35 + H / 2, z - D / 2, W, H, 0.3);
-  B.box(M.white, x - W / 2, y + 0.35 + H / 2, z, 0.3, H, D);
-  B.box(M.white, x + W / 2, y + 0.35 + H / 2, z - 2.2, 0.3, H, D - 4.4);
-  B.box(M.white, x + W / 2, y + 0.35 + H - 0.4, z + 2.2, 0.3, 0.8, 4.4);
-  B.box(M.glass, x - 3.5, y + 0.35 + H / 2, z + D / 2, W - 7, H, 0.06, { uv: false, shadow: false });
-  B.box(M.glass, x + 5.5, y + 0.35 + H / 2, z + D / 2, 3, H, 0.06, { uv: false, shadow: false });
-  // chrome mullions
-  for (let i = -6; i <= 6; i += 2) if (i !== 2 && i !== 4) B.box(M.chrome, x + i, y + 0.35 + H / 2, z + D / 2, 0.06, H, 0.1, { collide: false });
-  // roof with overhang and a glossy aqua fascia
-  B.box(M.white, x, y + 0.35 + H + 0.2, z + 0.5, W + 3, 0.4, D + 3);
-  B.box(M.aqua, x, y + 0.35 + H + 0.2, z + 0.5 + (D + 3) / 2, W + 3, 0.42, 0.08, { collide: false });
-  // upper volume, offset
-  B.box(M.white, x - 2, y + 0.35 + H + 0.4 + 1.5, z - 1, 9, 3, 6.5);
-  B.box(M.glassTint, x - 2, y + 0.35 + H + 0.4 + 1.6, z + 2.26, 8.6, 1.6, 0.05, { collide: false, uv: false });
-  // deck and pool
+  const W = 20, D = 13, H = 3.6;
+  const fy = y + 0.4;              // finished floor height
+  // slab + glossy white floor
+  B.box(M.white, x, y + 0.15, z, W + 1, 0.5, D + 1);
+  B.box(M.floorGloss, x, fy - 0.02, z, W - 0.3, 0.04, D - 0.3, { uv: false });
+  // walls: north solid, west solid, east solid with a doorway, south all glass with an opening
+  B.box(M.white, x, fy + H / 2, z - D / 2, W, H, 0.3);
+  B.box(M.white, x - W / 2, fy + H / 2, z, 0.3, H, D);
+  B.box(M.white, x + W / 2, fy + H / 2, z - 3.6, 0.3, H, D - 7.2);
+  B.box(M.white, x + W / 2, fy + H / 2, z + 4.6, 0.3, H, D - 9.2);
+  B.box(M.white, x + W / 2, fy + H - 0.4, z + 0.8, 0.3, 0.8, 2.8);
+  B.box(M.glass, x - 3, fy + H / 2, z + D / 2, W - 6, H, 0.06, { uv: false, shadow: false });
+  B.box(M.glass, x + 8.5, fy + H / 2, z + D / 2, 3, H, 0.06, { uv: false, shadow: false });
+  for (let i = -9; i <= 9; i += 2.5) if (i < 5 || i > 7.5) B.box(M.chrome, x + i, fy + H / 2, z + D / 2, 0.06, H, 0.1, { collide: false });
+  // roof: thick white slab with a soft overhang and aqua fascia
+  B.box(M.white, x, fy + H + 0.25, z + 0.5, W + 3, 0.5, D + 3);
+  B.box(M.aqua, x, fy + H + 0.25, z + 0.5 + (D + 3) / 2, W + 3, 0.52, 0.08, { collide: false });
+  // a rounded upper pod
+  B.cyl(M.white, x - 4, fy + H + 0.5, z - 1.5, 4.2, 4.6, 2.6, { seg: 48 });
+  B.add(new THREE.CylinderGeometry(4.25, 4.25, 1.2, 48, 1, true).translate(x - 4, fy + H + 1.8, z - 1.5), M.glassTint, null, { collide: false, uv: false });
+  // deck and pool in front
   B.box(M.wood, x, y + 0.2, z + D / 2 + 3.5, W + 1, 0.3, 6, { uv: 2.5 });
-  B.box(M.pool, x - 2, y - 0.6, z + D / 2 + 3.6, 7, 0.2, 3.4, { collide: false });
-  // pool walls (inside the deck cut)
+  B.box(M.pool, x - 3, y - 0.6, z + D / 2 + 3.6, 8, 0.2, 3.6, { collide: false });
   out.pools = out.pools || [];
-  out.pools.push({ x: x - 2, y: y + 0.22, z: z + D / 2 + 3.6, w: 7, d: 3.4 });
-  // interior: bed, nightstand, lamp, desk
-  const bx = x - 4.2, bz = z - 1.6;
-  B.box(M.wood, bx, y + 0.55, bz, 2.2, 0.35, 2.4);
-  B.box(M.fabric, bx, y + 0.86, bz + 0.1, 2.0, 0.28, 2.1, { collide: false });
-  B.box(M.fabric, bx, y + 1.05, bz - 0.85, 1.6, 0.18, 0.45, { collide: false });
-  B.box(M.sky, bx, y + 1.01, bz + 0.45, 2.04, 0.06, 1.2, { collide: false });
-  B.box(M.wood, bx - 1.9, y + 0.65, bz - 0.9, 0.6, 0.6, 0.5);
-  out.lamps.push({ x: bx - 1.9, y: y + 1.4, z: bz - 0.9, kind: 'lodge', color: 0xffd6a0, always: true });
-  B.box(M.white, x + 3, y + 0.75, z - D / 2 + 0.6, 3, 0.08, 0.9);
-  B.box(M.chrome, x + 1.6, y + 0.55, z - D / 2 + 0.6, 0.06, 0.4, 0.8, { collide: false });
-  B.box(M.chrome, x + 4.4, y + 0.55, z - D / 2 + 0.6, 0.06, 0.4, 0.8, { collide: false });
-  out.signs.push({ x: x + 3, y: y + 1.35, z: z - D / 2 + 0.45, ry: 0, w: 1.0, h: 0.6, kind: 'monitor' });
-  out.interact.push({ kind: 'bed', x: bx, y: y + 1.0, z: bz, r: 2.2 });
-  out.plantSpots.push({ kind: 'monstera', x: x + 6, z: z - 3.4, y: y + 0.38 });
-  out.plantSpots.push({ kind: 'monstera', x: x - 6.2, z: z + 3.2, y: y + 0.38 });
-  for (const dx of [-4, 0]) out.plantSpots.push({ kind: 'deckchair', x: x + dx + 5, z: z + D / 2 + 5.4, y: y + 0.35, ry: Math.PI });
-  out.lamps.push({ x: x + 6.8, y: y + 3.4, z: z + D / 2 + 0.8, kind: 'porch', color: 0xffe2b8, always: true });
-  out.lodgeDoor = { x: x + W / 2 + 2, z: z + 2.2, y };
+  out.pools.push({ x: x - 3, y: y + 0.22, z: z + D / 2 + 3.6, w: 8, d: 3.6 });
+  for (const dx of [-4, 0]) out.plantSpots.push({ kind: 'deckchair', x: x + dx + 6, z: z + D / 2 + 5.4, y: y + 0.35, ry: Math.PI });
+  out.lamps.push({ x: x + W / 2 + 0.8, y: fy + 3.2, z: z + 0.8, kind: 'porch', color: 0xffe2b8, always: true });
+  out.signs.push({ x: x + 0.8, y: fy + 1.25, z: z - D / 2 + 0.45, ry: 0, w: 1.0, h: 0.6, kind: 'monitor' });
+  out.lodgeDoor = { x: x + W / 2 + 2, z: z + 0.8, y };
+  out.lodgeRoom = { x, z, y: fy, h: H, w: W, d: D };
+  // steps up to the doorway
+  B.box(M.white, x + W / 2 + 0.9, y + 0.12, z + 0.8, 1.6, 0.24, 2.6);
 }
 
 // ── skywalk gardens ─────────────────────────────────────────────────────────
@@ -228,7 +218,7 @@ function skywalk(B, out) {
       const t = i / n;
       pts.push([p0[0] + (p1[0] - p0[0]) * t, y + Math.sin(t * Math.PI) * 0.6, p0[2] + (p1[2] - p0[2]) * t]);
     }
-    B.deck(M.white, pts, 3, 0.35);
+    B.deck(M.deck, pts, 3, 0.35);
     // glass floor strip down the middle
     B.railing(pts, 1.42, M);
     B.railing(pts, -1.42, M);
@@ -250,7 +240,7 @@ function skywalk(B, out) {
   gaps1[3].push([aL1 % TAU, 0.32]);
   gaps2[3].push([aL2 % TAU, 0.32]);
   const turnAngle = (i, n) => a0 + (i / n) * 2 * TAU;
-  const helixPts = B.helix(M, M.white, H.x, H.z, rIn, rOut, a0, b + 0.05, L2, 2, {
+  const helixPts = B.helix(M, M.deck, H.x, H.z, rIn, rOut, a0, b + 0.05, L2, 2, {
     skipInner: (i, p) => {
       const ang = Math.atan2(p[2] - H.z, p[0] - H.x);
       const nearL1 = Math.abs(p[1] - L1) < 1.2 && Math.abs(angDiff(ang, aL1)) < 0.3;
@@ -265,30 +255,68 @@ function skywalk(B, out) {
     B.cyl(M.white, p[0], b, p[2], 0.18, 0.22, p[1] - b - 0.3, { seg: 10, collide: false });
   }
 
-  // towers, ring decks
+  // towers, ring decks. Some floors are open interiors (doors, slabs, furnished in interiors.js)
+  const OPEN = {
+    0: { ground: 'atrium', doors: [Math.atan2(-190 + 230, 24), Math.atan2(-190 + 230, 24) + Math.PI] },
+    1: { L1: 'greenroom' },
+    2: { ground: 'aqualounge', L2: 'skylounge', doors: [Math.PI / 2, Math.PI / 2 + Math.PI * 0.75] },
+  };
   T.forEach((t, k) => {
+    const o = OPEN[k] || {};
+    const top = b + 0.7 + t.h;
     B.cyl(M.white, t.x, b - 0.5, t.z, t.r + 1.2, t.r + 1.5, 1.2, { seg: 48 });
-    B.cyl(M.glassTint, t.x, b + 0.7, t.z, t.r, t.r, t.h, { seg: 48, open: true, uv: false, shadow: false, collide: false });
-    B.cyl(M.pearl, t.x, b + 0.7, t.z, t.r * 0.42, t.r * 0.42, t.h - 0.5, { seg: 24, collide: false });
-    for (let y = 4; y < t.h; y += 4) B.cyl(M.white, t.x, b + 0.7 + y - 0.18, t.z, t.r + 0.12, t.r + 0.12, 0.36, { seg: 48, collide: false });
-    // vertical aqua fins
+    // vertical bands of the tower: [y0, y1, open room kind, door gaps]
+    const doorGaps = (o.doors || []).map((a) => [a, 0.16]);
+    const bands = [
+      [b + 0.7, L1 - 0.35, o.ground, doorGaps],
+      [L1, L1 + 4.4, o.L1, gaps1[k].map(([a, h]) => [a, Math.min(h, 0.18)])],
+      [L1 + 4.4, L2 - 0.35, null, []],
+      [L2, L2 + 4.4, o.L2, gaps2[k].map(([a, h]) => [a, Math.min(h, 0.18)])],
+      [L2 + 4.4, top, null, []],
+    ].filter(([y0, y1]) => y1 > y0 + 0.1 && y0 < top);
+    for (const [y0, y1, kind, gaps] of bands) {
+      const yy1 = Math.min(y1, top);
+      if (kind) {
+        B.glassRing(M.glassTint, t.x, t.z, t.r, y0, yy1, gaps);
+        out.rooms.push({ kind, x: t.x, z: t.z, y: y0 + (y0 === b + 0.7 ? 0.02 : 0), r: t.r - 0.4, h: yy1 - y0 - 0.05, door: (gaps[0] || [0])[0] });
+        // slabs: floor (ground floors sit on the plinth) and ceiling
+        if (y0 > b + 1) B.cyl(M.floorGloss, t.x, y0 - 0.35, t.z, t.r - 0.05, t.r - 0.05, 0.35, { seg: 48, uv: false });
+        else B.cyl(M.floorGloss, t.x, y0 - 0.02, t.z, t.r - 0.1, t.r - 0.1, 0.04, { seg: 48, uv: false, collide: false });
+        B.cyl(M.white, t.x, yy1, t.z, t.r - 0.05, t.r - 0.05, 0.35, { seg: 48 });
+        if (y0 < b + 1) for (const [a] of gaps) {
+          // steps up from the ground to the plinth
+          for (let st = 0; st < 4; st++) {
+            const topY = b + 0.7 * (1 - (st + 1) / 5);
+            const rr = t.r + 1.15 + st * 0.42 + 0.21;
+            B.box(M.white, t.x + Math.cos(a) * rr, (b - 0.3 + topY) / 2, t.z + Math.sin(a) * rr, 0.44, topY - b + 0.3, 2.8, { ry: -a });
+          }
+        }
+      } else {
+        B.cyl(M.glassTint, t.x, y0, t.z, t.r, t.r, yy1 - y0, { seg: 48, open: true, uv: false, shadow: false, collide: false });
+        B.cyl(M.pearl, t.x, y0, t.z, t.r * 0.42, t.r * 0.42, yy1 - y0, { seg: 24, collide: false });
+        collisionCylinder(B, t.x, y0, t.z, t.r, yy1 - y0 + 0.1);
+      }
+    }
+    for (let y = 4; y < t.h; y += 4) B.cyl(M.white, t.x, b + 0.7 + y - 0.18, t.z, t.r + 0.12, t.r + 0.12, 0.36, { seg: 48, collide: false, open: true });
+    // vertical aqua fins (none across a doorway)
+    const allGaps = bands.flatMap(([, , kind, gaps]) => (kind ? gaps : []));
     for (let i = 0; i < 6; i++) {
       const a = i / 6 * TAU + k;
+      if (allGaps.some(([g]) => Math.abs(angDiff(a, g)) < 0.32)) continue;
       B.box(M.aqua, t.x + Math.cos(a) * (t.r + 0.1), b + 0.7 + t.h / 2, t.z + Math.sin(a) * (t.r + 0.1), 0.25, t.h, 0.6, { ry: -a, collide: false });
     }
     // crown + roof garden rim
-    B.cyl(M.white, t.x, b + 0.7 + t.h, t.z, t.r + 0.8, t.r + 0.1, 1.4, { seg: 48, collide: false });
-    B.add(new THREE.TorusGeometry(t.r + 0.9, 0.18, 8, 64).rotateX(Math.PI / 2).translate(t.x, b + 0.7 + t.h + 1.5, t.z), M.aqua, null, { collide: false });
-    out.treeSpots.push({ x: t.x, z: t.z, y: b + 0.7 + t.h + 1.4, kind: 'roof', s: t.r / 10 });
-    collisionCylinder(B, t.x, b, t.z, t.r, t.h + 2);
-    B.ringDeck(M, M.white, t.x, t.z, t.r, ringOut(t), L1, { gaps: gaps1[k] });
-    B.ringDeck(M, M.white, t.x, t.z, t.r, ringOut(t), L2, { gaps: gaps2[k] });
+    B.cyl(M.white, t.x, top, t.z, t.r + 0.8, t.r + 0.1, 1.4, { seg: 48, collide: false });
+    B.add(new THREE.TorusGeometry(t.r + 0.9, 0.18, 8, 64).rotateX(Math.PI / 2).translate(t.x, top + 1.5, t.z), M.aqua, null, { collide: false });
+    out.treeSpots.push({ x: t.x, z: t.z, y: top + 1.4, kind: 'roof', s: t.r / 10 });
+    B.ringDeck(M, M.deck, t.x, t.z, t.r, ringOut(t), L1, { gaps: gaps1[k] });
+    B.ringDeck(M, M.deck, t.x, t.z, t.r, ringOut(t), L2, { gaps: gaps2[k] });
     out.lamps.push({ x: t.x + t.r + 2.6, y: L1 + 2.5, z: t.z, kind: 'ring', color: 0x9fe8ff });
     out.lamps.push({ x: t.x - t.r - 2.6, y: L2 + 2.5, z: t.z, kind: 'ring', color: 0x9fe8ff });
   });
   // the hub: a round glass-floored platform on a single white column
   const hb = SKY.hub;
-  B.ringDeck(M, M.white, hb.x, hb.z, 2.2, hb.r, L2, { gaps: hubGaps });
+  B.ringDeck(M, M.deck, hb.x, hb.z, 2.2, hb.r, L2, { gaps: hubGaps });
   B.add(new THREE.CircleGeometry(2.2, 32).rotateX(-Math.PI / 2).translate(hb.x, L2 + 0.01, hb.z), M.glassTint, null, { uv: false });
   B.cyl(M.white, hb.x, b, hb.z, 0.9, 1.3, L2 - b - 0.3, { seg: 24 });
   out.plantSpots.push({ kind: 'bench', x: hb.x + 3.5, z: hb.z, y: L2, ry: Math.PI / 2 });
@@ -366,9 +394,9 @@ function dome(B, out, ctx) {
   // inside: central column with a helical ramp to the beacon platform
   const top = y + DOME.platformY;
   B.cyl(M.white, x, y, z, 2.2, 2.6, DOME.platformY - 0.3, { seg: 32 });
-  B.ringDeck(M, M.white, x, z, 2.2, 7.5, top, { gaps: [[door + Math.PI * 0.5, 0.35]] });
+  B.ringDeck(M, M.deck, x, z, 2.2, 7.5, top, { gaps: [[door + Math.PI * 0.5, 0.35]] });
   B.add(new THREE.CircleGeometry(2.2, 32).rotateX(-Math.PI / 2).translate(x, top + 0.005, z), M.white, null, {});
-  B.helix(M, M.white, x, z, 7.6, 10.6, door + Math.PI * 0.5 - TAU * 1.75, y + 0.05, top, 1.75, {
+  B.helix(M, M.deck, x, z, 7.6, 10.6, door + Math.PI * 0.5 - TAU * 1.75, y + 0.05, top, 1.75, {
     skipInner: (i, pt) => Math.abs(pt[1] - top) < 1.5,
   });
   // pond with koi
@@ -407,11 +435,11 @@ function spire(B, out) {
   // helix ramp up to the beacon platform
   const top = y + SPIRE.rampTop;
   const a0 = Math.PI * 0.5;
-  B.helix(M, M.white, x, z, 6.2, 9.4, a0 - TAU * 2.5, y + 0.3, top, 2.5, {
+  B.helix(M, M.deck, x, z, 6.2, 9.4, a0 - TAU * 2.5, y + 0.3, top, 2.5, {
     skipInner: (i, pt) => Math.abs(pt[1] - top) < 1.4,
   });
-  B.ringDeck(M, M.white, x, z, rAt(SPIRE.rampTop), 6.1, top, { rail: false });
-  B.ringDeck(M, M.white, x, z, 9.5, 12, top, { gaps: [[a0, 0.3]] });
+  B.ringDeck(M, M.deck, x, z, rAt(SPIRE.rampTop), 6.1, top, { rail: false });
+  B.ringDeck(M, M.deck, x, z, 9.5, 12, top, { gaps: [[a0, 0.3]] });
   // connect the ramp's top end to the platform rings
   for (let i = 0; i < 6; i++) {
     const a = i / 6 * TAU;

@@ -11,6 +11,8 @@ import { buildStructures, getPads, SKY, DOME, SPIRE, LODGE } from './structures.
 import { loadFloraKinds, Flora, floraStageFix } from './flora.js';
 import { buildProps, updateProps, drawSign } from './props.js';
 import { FX } from './fx.js';
+import { Interiors } from './interiors.js';
+import { Builder } from './builder.js';
 import { Fountain } from './fountain.js';
 import { Bubbles } from './bubbles.js';
 import { Fauna } from './fauna.js';
@@ -53,6 +55,14 @@ export class World {
       this.flora = floraStageFix(new Flora(kinds, this.terrain, ex));
       this.flora.populate(this.structs);
       this.flora.addDeadTwins();
+    });
+    await step('Furnishing the rooms', 0.74, async () => {
+      const B2 = new Builder(this.collision);
+      this.interiors = new Interiors({ scene, collision: this.collision, terrain: this.terrain, structs: this.structs, B: B2, flora: this.flora, terrainGrassMat: M.grassRug });
+      await this.interiors.build();
+      B2.build(scene);
+    });
+    await step('Planting', 0.76, () => {
       scene.add(this.flora.build(this.q));
       for (const c of this.flora.colliders) if (c.r > 0.2) this.collision.addCylinder(c.x, c.y, c.z, c.r, c.h, 8);
     });
@@ -133,13 +143,13 @@ export class World {
     }
     this.sunColor = sunCol; this.sunDir = sun;
     // image-based light from the sky
-    this.scene.environmentIntensity = lerp(0.78, 0.18, night) * (1 - storm * 0.35);
+    this.scene.environmentIntensity = lerp(0.55, 0.18, night) * (1 - storm * 0.35);
     this.sky.updateEnv(this.renderer, this.scene, false, t);
     // daylight fill: soft sky from above and a warm green bounce from the lawns (no blue-grey shadows)
     const dayK = 1 - night;
-    this.hemi.color.setRGB(lerp(0.35, 0.86, dayK), lerp(0.45, 0.93, dayK), lerp(0.75, 1.0, dayK));
+    this.hemi.color.setRGB(lerp(0.35, 0.97, dayK), lerp(0.45, 0.98, dayK), lerp(0.75, 1.0, dayK));
     this.hemi.groundColor.setRGB(lerp(0.1, 0.62, dayK), lerp(0.1, 0.66, dayK), lerp(0.12, 0.34, dayK));
-    this.hemi.intensity = night * 0.25 + dayK * 0.75 * (1 - set.decay * 0.6);
+    this.hemi.intensity = night * 0.25 + dayK * 1.05 * (1 - set.decay * 0.6);
     // fog: aerial perspective by day, thick dark haze late
     const fogDay = new THREE.Color(0.58, 0.84, 1.0).lerp(new THREE.Color(1.0, 0.72, 0.5), golden * 0.6);
     const fogNight = new THREE.Color(0.02, 0.03, 0.05);
@@ -166,6 +176,7 @@ export class World {
     for (const f of this.fountains) f.update(dt, env.decay < 0.95 && Math.hypot(cam.x - f.f.x, cam.z - f.f.z) < 400);
     this.bubbles.update(dt, t, { ...env, cam, camera: this.camera, sunDir: this.sunDir, onGrass: true });
     this.fauna.update(dt, t, { ...env, cam, terrain: this.terrain });
+    this.interiors?.update(t, cam);
     this.csm.update();
   }
 

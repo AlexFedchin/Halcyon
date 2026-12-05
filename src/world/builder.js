@@ -75,40 +75,77 @@ export class Builder {
   }
 
   /**
-   * Railing along points (glass panels + chrome top rail + posts), offset sideways by `side`
-   * (+ left, - right) of the path direction. `skip(i)` can leave gaps.
+   * Railing along a path [[x,y,z]...], offset sideways by `side` (+ left of the direction of
+   * travel, - right). Built as continuous runs: one seamless glass ribbon with mitred corners, a
+   * smooth chrome handrail and lower rail, and evenly spaced posts. `skip(i, p)` removes segment
+   * i (a gap, e.g. where a bridge joins); the railing is split into separate runs there.
    */
   railing(pts, side, M, o = {}) {
     const h = o.h ?? 1.1;
-    const lines = [];
-    for (let i = 0; i < pts.length - 1; i++) {
-      if (o.skip && o.skip(i, pts[i])) continue;
-      const a = pts[i], b = pts[i + 1];
-      const dx = b[0] - a[0], dz = b[2] - a[2];
-      const l = Math.hypot(dx, dz);
-      if (l < 0.05) continue;
-      const nx = -dz / l * side, nz = dx / l * side;
-      const ax = a[0] + nx, az = a[2] + nz, bx = b[0] + nx, bz = b[2] + nz;
-      const ay = a[1], by = b[1];
-      const len = Math.hypot(bx - ax, by - ay, bz - az);
-      const mid = new THREE.Vector3((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
-      const dir = new THREE.Vector3(bx - ax, by - ay, bz - az).normalize();
-      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir);
-      // keep panels upright: rotate only around Y, then pitch
-      const yaw = Math.atan2(-(bz - az), bx - ax);
-      const pitch = Math.atan2(by - ay, Math.hypot(bx - ax, bz - az));
-      const e = new THREE.Euler(0, yaw, pitch, 'YXZ');
-      _m.compose(_p.set(mid.x, mid.y + h * 0.5, mid.z), _q.setFromEuler(e), _s.set(1, 1, 1));
-      this.add(new THREE.BoxGeometry(len, h * 0.86, 0.04), o.glass || M.glass, _m, { collide: true, uv: false, shadow: false });
-      // top rail
-      _m.compose(_p.set(mid.x, mid.y + h, mid.z), _q.setFromEuler(e), _s.set(1, 1, 1));
-      this.add(new THREE.BoxGeometry(len, 0.06, 0.09), M.chrome, _m, { collide: false });
-      // post at segment start
-      this.cyl(M.chrome, ax, ay, az, 0.035, 0.035, h, { collide: false, seg: 6 });
-      lines.push(q);
+    const n = pts.length;
+    if (n < 2) return;
+    // mitred offset polyline
+    const off = [];
+    for (let i = 0; i < n; i++) {
+      const a = pts[Math.max(0, i - 1)], c = pts[Math.min(n - 1, i + 1)], p = pts[i];
+      let d1x = p[0] - a[0], d1z = p[2] - a[2], d2x = c[0] - p[0], d2z = c[2] - p[2];
+      let l1 = Math.hypot(d1x, d1z), l2 = Math.hypot(d2x, d2z);
+      if (l1 < 1e-6) { d1x = d2x; d1z = d2z; l1 = l2; }
+      if (l2 < 1e-6) { d2x = d1x; d2z = d1z; l2 = l1; }
+      const n1x = -d1z / l1, n1z = d1x / l1, n2x = -d2z / l2, n2z = d2x / l2;
+      let mx = n1x + n2x, mz = n1z + n2z;
+      const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
+      const k = 1 / Math.max(0.35, mx * n1x + mz * n1z);   // miter length, clamped on sharp turns
+      off.push([p[0] + mx * side * k, p[1], p[2] + mz * side * k]);
     }
-    // a solid collision wall a bit taller than the glass so nobody vaults off
-    return lines;
+    // split into runs at skipped segments
+    const runs = [];
+    let cur = [];
+    for (let i = 0; i < n - 1; i++) {
+      if (o.skip && o.skip(i, pts[i])) { if (cur.length > 1) runs.push(cur); cur = []; continue; }
+      if (!cur.length) cur.push(off[i]);
+      cur.push(off[i + 1]);
+    }
+    if (cur.length > 1) runs.push(cur);
+    for (const run of runs) this.railRun(run, h, M, o);
+  }
+
+  railRun(run, h, M, o) {
+    // drop near-duplicate points
+    const r = [run[0]];
+    for (let i = 1; i < run.length; i++) { const q = r[r.length - 1], p = run[i]; if (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 0.05) r.push(p); }
+    if (r.length < 2) return;
+    // glass ribbon (continuous)
+    const pos = [];
+    const g0 = 0.1, g1 = h - 0.06;
+    for (let i = 0; i < r.length - 1; i++) {
+      const a = r[i], b = r[i + 1];
+      const A0 = [a[0], a[1] + g0, a[2]], A1 = [a[0], a[1] + g1, a[2]], B0 = [b[0], b[1] + g0, b[2]], B1 = [b[0], b[1] + g1, b[2]];
+      pos.push(...A0, ...B0, ...B1, ...A0, ...B1, ...A1);
+    }
+    const glass = new THREE.BufferGeometry();
+    glass.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    glass.computeVertexNormals();
+    this.add(glass, o.glass || M.glass, null, { collide: true, uv: false, shadow: false });
+    // rails: smooth tubes through the run (handrail and a lower rail)
+    const curve = (dy) => new THREE.CatmullRomCurve3(r.map((p) => new THREE.Vector3(p[0], p[1] + dy, p[2])), false, 'centripetal', 0.1);
+    let len = 0;
+    for (let i = 1; i < r.length; i++) len += Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1], r[i][2] - r[i - 1][2]);
+    const segs = Math.max(2, Math.min(400, Math.ceil(len / 0.35)));
+    this.add(new THREE.TubeGeometry(curve(h), segs, 0.035, 8, false), M.chrome, null, { collide: false, uv: false });
+    this.add(new THREE.TubeGeometry(curve(0.06), segs, 0.02, 6, false), M.chrome, null, { collide: false, uv: false });
+    // posts every ~1.6 m along the run, plus both ends
+    let acc = 0;
+    const post = (p) => this.cyl(M.chrome, p[0], p[1], p[2], 0.028, 0.028, h, { collide: false, seg: 8, uv: false });
+    post(r[0]);
+    for (let i = 1; i < r.length; i++) {
+      const a = r[i - 1], b = r[i];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      let t = 1.6 - acc;
+      while (t < l) { const k = t / l; post([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]); t += 1.6; }
+      acc = (acc + l) % 1.6;
+    }
+    post(r[r.length - 1]);
   }
 
   /** Annulus deck at height y (top), with optional railing on the outer edge (gaps as angle ranges). */
@@ -152,6 +189,45 @@ export class Builder {
     return pts;
   }
 
+  /** Cylindrical glass wall from y0 to y1 with angular gaps [[angle, halfWidth]] (doors). */
+  glassRing(mat, cx, cz, r, y0, y1, gaps = [], o = {}) {
+    const seg = o.seg || 72;
+    const pos = [];
+    const inGap = (a) => gaps.some(([g, h]) => Math.abs(angDiff(a, g)) < h);
+    for (let i = 0; i < seg; i++) {
+      const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
+      if (inGap((a0 + a1) / 2)) continue;
+      const p = (a, y) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
+      pos.push(...p(a0, y0), ...p(a1, y0), ...p(a1, y1), ...p(a0, y0), ...p(a1, y1), ...p(a0, y1));
+    }
+    if (!pos.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    this.add(g, mat, null, { collide: false, uv: o.uv ?? false, shadow: false });
+    // collision: a ring of boxes, gaps left open
+    if (o.collide !== false && this.col) {
+      const cseg = 48;
+      for (let i = 0; i < cseg; i++) {
+        const a = (i + 0.5) / cseg * Math.PI * 2;
+        if (inGap(a)) continue;
+        const w = Math.PI * 2 * r / cseg + 0.08;
+        this.col.addBox(cx + Math.cos(a) * r, (y0 + y1) / 2, cz + Math.sin(a) * r, 0.25, y1 - y0, w, -a);
+      }
+    }
+    // mullions so the glass reads as glass from inside
+    if (o.mullions !== false) for (let i = 0; i < 36; i++) {
+      const a = (i + 0.5) / 36 * Math.PI * 2;
+      if (inGap(a) || gaps.some(([g, h]) => Math.abs(angDiff(a, g)) < h + 0.05)) continue;
+      this.box(M_CHROME(), cx + Math.cos(a) * (r - 0.06), (y0 + y1) / 2, cz + Math.sin(a) * (r - 0.06), 0.07, y1 - y0, 0.07, { ry: -a, collide: false });
+    }
+    // chrome door frames
+    for (const [g0, h] of gaps) for (const sgn of [-1, 1]) {
+      const a = g0 + sgn * h;
+      this.box(M_CHROME(), cx + Math.cos(a) * r, (y0 + y1) / 2, cz + Math.sin(a) * r, 0.12, y1 - y0, 0.12, { ry: -a, collide: false });
+    }
+  }
+
   build(parent) {
     for (const { mat, list, shadow } of this.byMat.values()) {
       const merged = mergeGeometries(list, false);
@@ -169,6 +245,10 @@ export class Builder {
     return this.group;
   }
 }
+
+let _chrome = null;
+export function setChrome(m) { _chrome = m; }
+function M_CHROME() { return _chrome; }
 
 export function angDiff(a, b) { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
 

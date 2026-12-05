@@ -203,6 +203,7 @@ export class Player {
       const horiz = Math.hypot(push.x, push.z);
       if (push.y > 0 && push.y > horiz * 0.6) { this.grounded = true; this.onStructure = true; if (this.vel.y < 0) this.vel.y = 0; }
       else if (push.y < 0 && this.vel.y > 0) this.vel.y = 0; // head bump
+      else if (horiz > 0 && this.tryStep(push, horiz)) { /* climbed a step */ }
       else if (horiz > 0) {
         // remove velocity into the wall
         const nx = push.x / horiz, nz = push.z / horiz;
@@ -210,6 +211,29 @@ export class Player {
         if (into < 0) { this.vel.x -= into * nx; this.vel.z -= into * nz; }
       }
     }
+  }
+
+  /** Blocked while walking: is there a floor up to 0.45 m higher just ahead? Then step onto it. */
+  tryStep(push, horiz) {
+    const hv = Math.hypot(this.vel.x, this.vel.z);
+    if (hv < 0.3 || this.vel.y > 1) return false;
+    const dx = this.vel.x / hv, dz = this.vel.z / hv;
+    // only when the push opposes the motion (we walked into something)
+    if ((push.x * dx + push.z * dz) / horiz > -0.3) return false;
+    const fx = this.pos.x + dx * (R + 0.12), fz = this.pos.z + dz * (R + 0.12);
+    const s = this.w.collision.groundAt(fx, fz, this.pos.y + 0.5, this.pos.y + 0.02);
+    const t = this.w.terrain.height(fx, fz);
+    const top = Math.max(s ?? -1e9, t <= this.pos.y + 0.5 ? t : -1e9);
+    if (top <= this.pos.y + 0.02 || top > this.pos.y + 0.46) return false;
+    // is there head room at the new height?
+    this.seg.start.set(fx, top + R + 0.02, fz);
+    this.seg.end.set(fx, top + HEIGHT - R - this.crouch * 0.6, fz);
+    const p2 = this.w.collision.resolveCapsule(this.seg, R - 0.05);
+    if (p2.lengthSq() > 0.01) return false;
+    this.pos.set(this.pos.x + dx * 0.08, top + 0.01, this.pos.z + dz * 0.08);
+    this.grounded = true; this.onStructure = true;
+    if (this.vel.y < 0) this.vel.y = 0;
+    return true;
   }
 
   surface() {

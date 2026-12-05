@@ -124,6 +124,7 @@ class Game {
     const within = (p, ms, what) => Promise.race([p, new Promise((res) => setTimeout(() => { log.warn('boot', what + ' timed out'); res('timeout'); }, ms))]);
     try { await within(r.compileAsync(this.scene, this.camera), 6000, 'compileAsync'); } catch (e) { log.warn('boot', 'compileAsync failed: ' + e); }
     const views = [[0, 40, 20, 0], [30, 30, -255, 2.4], [-250, 20, -15, 1.7], [270, 25, -170, 0]];
+    if (this.world.interiors) this.world.interiors.noCull = true;
     for (const [x, y, z, yaw] of views) {
       this.camera.position.set(x, y, z); this.camera.rotation.set(0, yaw, 0); this.camera.updateMatrixWorld();
       this.world.update(0.016, this.t || 0, { decay: 0, day: 1, night: 0, storm: 0, lampsOn: 1, flicker: 0 });
@@ -132,6 +133,7 @@ class Game {
       await within(new Promise((res) => requestAnimationFrame(res)), 1000, 'warm-up frame');
     }
     for (const o of hidden) o.visible = false;
+    if (this.world.interiors) this.world.interiors.noCull = false;
     this.scene.traverse((o) => { if (o.userData.wc) { delete o.userData.wc; } });
     this.world.flora.dirty = true;
     log.info('boot', `warm-up ${Math.round(performance.now() - t0)} ms, ${r.info.programs.length - p0} programs, ${r.info.memory.textures} textures`);
@@ -253,7 +255,7 @@ class Game {
     this.entities.setup(this.story.day, 'off', this.player);
     const next = this.story.day + 1;
     this.story.startDay(next);
-    this.player.teleport(LODGE.x - 1.5, LODGE.z - 0.5, -Math.PI / 2, LODGE.y + 0.36);
+    this.player.teleport(LODGE.x - 3.2, LODGE.z + 1.2, -Math.PI / 2, LODGE.y + 0.42);
     this.save();
     await new Promise((r) => setTimeout(r, 1200));
     this.player.frozen = false;
@@ -273,7 +275,7 @@ class Game {
     await new Promise((r) => setTimeout(r, 700));
     await this.ui.fade(true, false, 0.6);
     const d = LODGE;
-    this.player.teleport(d.x + 9.5, d.z + 2.2, Math.PI / 2, null);
+    this.player.teleport(d.x + 12.5, d.z + 0.8, Math.PI / 2, null);
     this.entities.scatter(this.player);
     this.glitch = 0.4; this.hurt = 0;
     await new Promise((r) => setTimeout(r, 1500));

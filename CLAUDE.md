@@ -24,4 +24,5 @@
 - Screenshot tour: `npx electron tools/smoke.js [names]` → `tools/out/*.png`; contact sheets with `python tools/sheet.py`.
 - Frame-time probe in a real window: `npx electron tools/perf.js high`; feature cost: `npx electron tools/ablate.js high`.
 - Logs: `logs/` (repo) or `HalcyonLogs/` (next to the portable exe); F8 writes screenshot + state to `reports/`.
+- Furniture, props and objects: look on Sketchfab first (CC BY/CC0, inspect thumbnails, polycount); build procedurally only when nothing suitable exists.
 - New textures come from ambientCG, sounds from Freesound (CC0), models from Sketchfab (CC BY/CC0, inspect thumbnails first); add them to the scripts in `scripts/assets/` so they can be rebuilt, and keep the CREDITS files up to date.

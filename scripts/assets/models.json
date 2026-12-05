@@ -1,27 +1,279 @@
 {
-  "_note": "Sketchfab models used by the game. Every entry is CC BY 4.0 (or CC0). fetch_models.py downloads them into scripts/assets/.cache/models and optimize_models.mjs writes app/models/<name>.glb.",
-  "palms":      { "uid": "d05c8ffb6ec64a7184c4b673e21f7224", "title": "Realistic Palm Tree 2 Free", "author": "NextSpring", "texSize": 1024 },
-  "coconut":    { "uid": "26e787f2ff2e4c0fb004c3b0210805a3", "title": "Coconut Palm", "author": "evolveduk", "texSize": 1024 },
-  "tropical":   { "uid": "2f093afb792742438f0f7ba7eaab90f0", "title": "Tropical Plants Pack M02P", "author": "mozzarellaARC", "texSize": 1024 },
-  "trees":      { "uid": "fe67c886eebf4bcb988d7c45e69995ad", "title": "Realistic Trees Collection", "author": "jungle_jim", "texSize": 1024 },
-  "deadoaks":   { "uid": "750fac732a8c453e9dd748f1396275fa", "title": "3 English Oak Set (Quercus Robur)", "author": "Yag1z", "texSize": 1024 },
-  "grassbush":  { "uid": "62618c3260b142cfb7ef499d75a8d21a", "title": "Real Bush", "author": "marblesstudio", "texSize": 1024 },
-  "fern":       { "uid": "93d1f6a261e24b8394d0ea41cf985ef9", "title": "fern grass 02", "author": "POLYSCAN3D", "texSize": 1024 },
-  "foliage":    { "uid": "5e806681504a4642a16a59c057d34e8d", "title": "Some Foliage", "author": "soidev", "texSize": 1024 },
-  "lily":       { "uid": "04dd636204cd4b0db45a4fc82efa4385", "title": "Water lily", "author": "MariiaMelnik", "texSize": 512 },
-  "monstera":   { "uid": "1ab9bf841df04c07b1819be596327629", "title": "Monstera Deliciosa Potted Mid-Century plant", "author": "ChubbyPanda", "texSize": 1024 },
-  "rocks":      { "uid": "b45a40fd145c4b9ba7bc5351d344db17", "title": "Rocks Set Stone Collection Scan", "author": "perz_scans", "texSize": 2048 },
-  "cliff":      { "uid": "d1f2ce6f71aa4c19adbdc541cc888194", "title": "Cliff Rock Boulder Field", "author": "perz_scans", "texSize": 2048 },
-  "turbine":    { "uid": "e0678e6615a74ed29c1376a591262159", "title": "Animated Wind Turbine", "author": "glowbox3d", "texSize": 1024 },
-  "bench":      { "uid": "caa4515e36444e4c8c100296463e83c1", "title": "Modern Bench 1", "author": "luca3d", "texSize": 1024 },
-  "streetlight":{ "uid": "1a7b3b671f1149268af9aab207e3fbee", "title": "Modern LED Solar Street Light FREE Low Poly", "author": "LadyLionStudios", "texSize": 1024 },
-  "monorail":   { "uid": "f56a6e034cf04e65bba860246ab9aa1e", "title": "Monorail", "author": "iedalton", "texSize": 1024 },
-  "koi":        { "uid": "236859b809984f52b70c94fd040b9c59", "title": "Koi Fish", "author": "7plus", "texSize": 1024 },
-  "seagull":    { "uid": "73aed843190a4dfda55f2b65cc0f8d63", "title": "Seagulls animated", "author": "deathcow", "texSize": 512 },
-  "butterfly":  { "uid": "80f8d9a6dadc411e89ca366cb0cfb0d9", "title": "Animated Flying Fluttering Butterfly Loop", "author": "LasquetiSpice", "texSize": 512 },
-  "jellyfish":  { "uid": "38ac0d91213d447eb3366f615298ce8f", "title": "Crystal Jellyfish (Leptomedusae)", "author": "n-", "texSize": 512 },
-  "sailboat":   { "uid": "76d0b1e24be14d2f9a524bfce3001aeb", "title": "Sailboat", "author": "sergeif", "texSize": 1024 },
-  "deckchair":  { "uid": "b396d4de963e49f68692d53d236bfe57", "title": "Deck Chair & Parasol FBX Low Poly FREE", "author": "LadyLionStudios", "texSize": 1024 },
-  "creature":   { "uid": "9fb509d207d744babeb5d87a486f7de1", "title": "Nightmare Creature 1#", "author": "Rodolfoisreal1423", "texSize": 2048 },
-  "mannequin":  { "uid": "5ec2b9d9313a4a53b8b217605b928994", "title": "Wooden Mannequin For Artist", "author": "3DE_Study", "texSize": 1024 }
+ "_note": "Sketchfab models used by the game. Every entry is CC BY 4.0 (or CC0). fetch_models.py downloads them into scripts/assets/.cache/models and optimize_models.mjs writes app/models/<name>.glb.",
+ "palms": {
+  "uid": "d05c8ffb6ec64a7184c4b673e21f7224",
+  "title": "Realistic Palm Tree 2 Free",
+  "author": "NextSpring",
+  "texSize": 1024
+ },
+ "coconut": {
+  "uid": "26e787f2ff2e4c0fb004c3b0210805a3",
+  "title": "Coconut Palm",
+  "author": "evolveduk",
+  "texSize": 1024
+ },
+ "tropical": {
+  "uid": "2f093afb792742438f0f7ba7eaab90f0",
+  "title": "Tropical Plants Pack M02P",
+  "author": "mozzarellaARC",
+  "texSize": 1024
+ },
+ "trees": {
+  "uid": "fe67c886eebf4bcb988d7c45e69995ad",
+  "title": "Realistic Trees Collection",
+  "author": "jungle_jim",
+  "texSize": 1024
+ },
+ "deadoaks": {
+  "uid": "750fac732a8c453e9dd748f1396275fa",
+  "title": "3 English Oak Set (Quercus Robur)",
+  "author": "Yag1z",
+  "texSize": 1024
+ },
+ "grassbush": {
+  "uid": "62618c3260b142cfb7ef499d75a8d21a",
+  "title": "Real Bush",
+  "author": "marblesstudio",
+  "texSize": 1024
+ },
+ "fern": {
+  "uid": "93d1f6a261e24b8394d0ea41cf985ef9",
+  "title": "fern grass 02",
+  "author": "POLYSCAN3D",
+  "texSize": 1024
+ },
+ "foliage": {
+  "uid": "5e806681504a4642a16a59c057d34e8d",
+  "title": "Some Foliage",
+  "author": "soidev",
+  "texSize": 1024
+ },
+ "lily": {
+  "uid": "04dd636204cd4b0db45a4fc82efa4385",
+  "title": "Water lily",
+  "author": "MariiaMelnik",
+  "texSize": 512
+ },
+ "monstera": {
+  "uid": "1ab9bf841df04c07b1819be596327629",
+  "title": "Monstera Deliciosa Potted Mid-Century plant",
+  "author": "ChubbyPanda",
+  "texSize": 1024
+ },
+ "rocks": {
+  "uid": "b45a40fd145c4b9ba7bc5351d344db17",
+  "title": "Rocks Set Stone Collection Scan",
+  "author": "perz_scans",
+  "texSize": 2048
+ },
+ "cliff": {
+  "uid": "d1f2ce6f71aa4c19adbdc541cc888194",
+  "title": "Cliff Rock Boulder Field",
+  "author": "perz_scans",
+  "texSize": 2048
+ },
+ "turbine": {
+  "uid": "e0678e6615a74ed29c1376a591262159",
+  "title": "Animated Wind Turbine",
+  "author": "glowbox3d",
+  "texSize": 1024
+ },
+ "bench": {
+  "uid": "caa4515e36444e4c8c100296463e83c1",
+  "title": "Modern Bench 1",
+  "author": "luca3d",
+  "texSize": 1024
+ },
+ "streetlight": {
+  "uid": "1a7b3b671f1149268af9aab207e3fbee",
+  "title": "Modern LED Solar Street Light FREE Low Poly",
+  "author": "LadyLionStudios",
+  "texSize": 1024
+ },
+ "monorail": {
+  "uid": "f56a6e034cf04e65bba860246ab9aa1e",
+  "title": "Monorail",
+  "author": "iedalton",
+  "texSize": 1024
+ },
+ "koi": {
+  "uid": "236859b809984f52b70c94fd040b9c59",
+  "title": "Koi Fish",
+  "author": "7plus",
+  "texSize": 1024
+ },
+ "seagull": {
+  "uid": "73aed843190a4dfda55f2b65cc0f8d63",
+  "title": "Seagulls animated",
+  "author": "deathcow",
+  "texSize": 512
+ },
+ "butterfly": {
+  "uid": "80f8d9a6dadc411e89ca366cb0cfb0d9",
+  "title": "Animated Flying Fluttering Butterfly Loop",
+  "author": "LasquetiSpice",
+  "texSize": 512
+ },
+ "jellyfish": {
+  "uid": "38ac0d91213d447eb3366f615298ce8f",
+  "title": "Crystal Jellyfish (Leptomedusae)",
+  "author": "n-",
+  "texSize": 512
+ },
+ "sailboat": {
+  "uid": "76d0b1e24be14d2f9a524bfce3001aeb",
+  "title": "Sailboat",
+  "author": "sergeif",
+  "texSize": 1024
+ },
+ "deckchair": {
+  "uid": "b396d4de963e49f68692d53d236bfe57",
+  "title": "Deck Chair & Parasol FBX Low Poly FREE",
+  "author": "LadyLionStudios",
+  "texSize": 1024
+ },
+ "creature": {
+  "uid": "9fb509d207d744babeb5d87a486f7de1",
+  "title": "Nightmare Creature 1#",
+  "author": "Rodolfoisreal1423",
+  "texSize": 2048
+ },
+ "mannequin": {
+  "uid": "5ec2b9d9313a4a53b8b217605b928994",
+  "title": "Wooden Mannequin For Artist",
+  "author": "3DE_Study",
+  "texSize": 1024
+ },
+ "tetra": {
+  "uid": "2fabf5db754746b7b81ebfa0bbe99161",
+  "title": "Paracheirodon Innesi _ Tetra Neon",
+  "author": "BlueMesh",
+  "texSize": 512
+ },
+ "clownfish": {
+  "uid": "47ba2679d91a4f14b3fc0bf8e3805af5",
+  "title": "Clownfish",
+  "author": "zixisun51",
+  "texSize": 512
+ },
+ "tang": {
+  "uid": "5d3bbc2aa3174b5b8f6753989b122d82",
+  "title": "Tropical Fish Acanthurus Xanthopterus",
+  "author": "malgorzatariot",
+  "texSize": 512
+ },
+ "softcoral": {
+  "uid": "256355f15fcb4095af17b75ae572bff0",
+  "title": "Soft Coral Set",
+  "author": "Kanna-nakajima",
+  "texSize": 1024
+ },
+ "coralpiece": {
+  "uid": "bd879158d2c9496fa40eb9a8fd8e75f8",
+  "title": "Coral Piece",
+  "author": "sharonkunne",
+  "texSize": 1024
+ },
+ "sofaL": {
+  "uid": "37f3be4fa80f472f9c1cf3696be3442b",
+  "title": "Modern White Sofa",
+  "author": "strosx",
+  "texSize": 1024
+ },
+ "sofaCurved": {
+  "uid": "c073133769734de0a16afbea06346899",
+  "title": "3D PBR Curved Sofa",
+  "author": "mustafaozgen",
+  "texSize": 1024
+ },
+ "sofaScifi": {
+  "uid": "602205c176cd4ca6bc55fb997b5c9248",
+  "title": "Curved Sci-fi Sofa",
+  "author": "swainer17",
+  "texSize": 1024
+ },
+ "sofaLeather": {
+  "uid": "eaaa3a2d84b64e5d951239a7c9f6091b",
+  "title": "Sofa White Leather",
+  "author": "ShivanshSingh",
+  "texSize": 1024
+ },
+ "ballChair": {
+  "uid": "1a708ca2ab014f05bc1729330018ec11",
+  "title": "Round Chair",
+  "author": "andrew.j.young",
+  "texSize": 1024
+ },
+ "eggChair": {
+  "uid": "4363b93c1ea74caa8768bbcea426bb81",
+  "title": "Egg-chair",
+  "author": "wright_101",
+  "texSize": 1024
+ },
+ "glassTable": {
+  "uid": "2b0ab1f25f4a4383808616f23de52ea7",
+  "title": "Coffee Table - Modern, Circular, Glass & Metal",
+  "author": "LBOrion",
+  "texSize": 1024
+ },
+ "pouf": {
+  "uid": "1f47f62607204b56a4746216bc2c4b05",
+  "title": "Designer Pouf Ottoman 01",
+  "author": "Raffey",
+  "texSize": 1024
+ },
+ "globeLamp": {
+  "uid": "c62c2a97ad004909b8c5fcfeb37a8e26",
+  "title": "Chrome Globe Floor Lamp",
+  "author": "montea3d",
+  "texSize": 1024
+ },
+ "pendants": {
+  "uid": "bffd0af78882402296825515f415341b",
+  "title": "Linea Di Liara Nicola Stem Hung Pendant Lamp",
+  "author": "allenbranch",
+  "texSize": 1024
+ },
+ "bed": {
+  "uid": "eeafb24592f249f08f9576c2511272d8",
+  "title": "Game Ready - Double Bed",
+  "author": "AllanJayBranscombe",
+  "texSize": 1024
+ },
+ "desk": {
+  "uid": "cb20d702e5174e78ab41fe8f8872ee77",
+  "title": "(CS) Ascend - Sit-stand, Workstation, White",
+  "author": "chairsolutions",
+  "texSize": 1024
+ },
+ "console": {
+  "uid": "e20091376f6d441f9eef8060189f3aed",
+  "title": "Japandi Style Modern White Console Table",
+  "author": "LeonitaPerez",
+  "texSize": 1024
+ },
+ "potPlant": {
+  "uid": "a7a8eb0402e84f2eb2d6d292f2c7420a",
+  "title": "Marble potted plant with big leaves",
+  "author": "LachlanJon",
+  "texSize": 1024
+ },
+ "vase": {
+  "uid": "cdc94f959e2f4b5784b60196a98cc354",
+  "title": "Simple Glass Vase",
+  "author": "sousinho",
+  "texSize": 1024
+ },
+ "stools": {
+  "uid": "30546d6b50e34e5ba64cac03e8eb7f26",
+  "title": "Bar Stools Free Pack",
+  "author": "RosbergenDesigns",
+  "texSize": 1024
+ },
+ "omegaStool": {
+  "uid": "3c5be0b70c2d461799cabcb7f5b0649f",
+  "title": "Bar stool \"Omega\" inspired by Stable Diffusion",
+  "author": "Nikodoo",
+  "texSize": 1024
+ }
 }

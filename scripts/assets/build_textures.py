@@ -39,6 +39,9 @@ SETS = {
     'wood':     ('WoodFloor043', 1024),
     'plastic':  ('Plastic010', 1024),
     'metal':    ('Metal009', 1024),
+    'leather':  ('Leather039', 1024),
+    'rug':      ('Carpet012', 1024),
+    'carpet':   ('Carpet016', 1024),
 }
 
 
