@@ -1,5 +1,8 @@
 # Repo notes
 
+## Git
+- After every change, commit and push to `origin` (main) without asking.
+
 ## Reporting changes
 - Every visual change is reported in a Claude Artifact page, the project changelog
   (see "Changelog artifact" below). Add a new entry at the top for each change; don't make a new page each time.
