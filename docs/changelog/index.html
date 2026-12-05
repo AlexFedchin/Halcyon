@@ -70,6 +70,14 @@ ul.changes{margin:0;padding-left:1.15em;display:grid;gap:8px}
 .frame button.fs{position:absolute;right:10px;bottom:10px;width:44px;height:44px;border-radius:12px;border:0;background:rgba(0,20,40,.55);color:#fff;font-size:18px;cursor:pointer;z-index:2}
 .frame button.fs:focus-visible,.frame input:focus-visible+.h{outline:2px solid #fff}
 .cmp figcaption{font-size:14px;color:var(--soft)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--soft);font-size:14px}
+td:first-child{font-weight:600;white-space:nowrap}
+.refs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.refs img{border-radius:12px;aspect-ratio:16/10;object-fit:cover;width:100%;box-shadow:var(--shadow)}
+.frame.single img{position:absolute;inset:0}
+@media(max-width:760px){.refs{grid-template-columns:repeat(2,minmax(0,1fr))}td:first-child{white-space:normal}}
 .note{border-left:3px solid var(--accent);padding:4px 0 4px 14px;font-size:15px}
 .lightbox{position:fixed;inset:0;background:rgba(2,10,18,.92);display:none;align-items:center;justify-content:center;z-index:10;padding:2vw}
 .lightbox.on{display:flex}
@@ -92,6 +100,49 @@ code{font-family:Consolas,ui-monospace,monospace;font-size:14px;padding:1px 5px;
 
 <main class="band" style="padding-top:0">
   <div class="wrap" style="display:grid;gap:28px">
+
+    <article class="entry" id="aero-look">
+      <div class="ehead"><h2>Frutiger Aero look and a new fountain</h2><span class="tag">5 Dec 2026 · commit a420076</span></div>
+      <p class="summary">Day one now looks like the classic Frutiger Aero wallpapers you sent: a deep royal-blue sky fading to clean cyan, brilliant white cumulus piled on the horizon, a starburst sun with lens-flare ghosts, vivid lime lawns, silver-white buildings, aqua water with caustics, and big rainbow-filmed soap bubbles drifting everywhere. The plaza fountain, which had empty basins and dotty spray, was rebuilt with real water and continuous streams. The later days still decay into grey; the day-5 storm is now fully overcast.</p>
+
+      <div class="kpis">
+        <div class="kpi"><div class="v"><b>4</b></div><span>reference images analysed</span></div>
+        <div class="kpi"><div class="v"><s>0</s><b>2</b></div><span>fountain basins holding water</span></div>
+        <div class="kpi"><div class="v"><b>146</b></div><span>soap bubbles (110 near you, 36 giants overhead)</span></div>
+        <div class="kpi"><div class="v"><b>~118 fps</b></div><span>route average after the change (1080p High, offscreen capture)</span></div>
+      </div>
+
+      <section style="display:grid;gap:12px">
+        <h3>The references</h3>
+        <div class="refs" id="refs"></div>
+        <div style="overflow-x:auto">
+          <table class="stackless">
+            <thead><tr><th>Aspect</th><th>In the references</th><th>What changed in Halcyon</th></tr></thead>
+            <tbody id="refRows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section style="display:grid;gap:14px">
+        <h3>Same views, before and after</h3>
+        <div class="sliders" id="p2"></div>
+      </section>
+
+      <div class="two">
+        <figure class="cmp" style="margin:0"><div class="frame single"><img src="img/p2-sun_view.jpg" alt="Looking toward the sun: starburst rays, halo and lens ghosts over the plaza and a large soap bubble"></div><figcaption>New: the sun's starburst and lens ghosts, hidden automatically when trees or buildings cover the sun.</figcaption></figure>
+        <section style="display:grid;gap:10px;align-content:start">
+          <h3>The fountain, rebuilt</h3>
+          <ul class="changes">
+            <li>Water in both basins, bright aqua with moving caustics.</li>
+            <li>16 jets arc outward from the column and 24 arch inward from the rim, drawn as continuous streams along real ballistic paths, with water streaking along them.</li>
+            <li>A central plume opens into a falling umbrella sheet; a curtain spills over the upper bowl.</li>
+            <li>Foam where the water lands, short-lived splash droplets, and a soft aqua glow at night.</li>
+          </ul>
+        </section>
+      </div>
+
+      <p class="note">Also fixed: fireflies flying right past the camera no longer show as big green blobs, and loading can no longer hang if the window is hidden while the game starts (every warm-up step now has a time limit).</p>
+    </article>
 
     <article class="entry" id="performance-pass">
       <div class="ehead"><h2>Performance pass</h2><span class="tag">5 Dec 2026 · commit 5810f48</span></div>
@@ -167,6 +218,20 @@ code{font-family:Consolas,ui-monospace,monospace;font-size:14px;padding:1px 5px;
   const pairs = [['turbine', 'Turbine Meadow, day 1'], ['skywalk', 'Skywalk Gardens'], ['plaza_morning', 'Arrival Plaza, morning'], ['dome_outside', 'Biodome path'], ['decay1', 'Plaza walkway, day 1'], ['decay4', 'Plaza walkway, day 4'], ['meadow', 'Meadow path'], ['night1', 'Night 1 at the plaza']];
   const frame = (id, name) => `<div class="frame" data-id="${id}"><img src="img/${id}-${name}-after.jpg" alt="After" draggable="false"><img class="b" src="img/${id}-${name}-before.jpg" alt="Before" draggable="false"><span class="lb l">Before</span><span class="lb r">After</span><input type="range" min="0" max="100" value="50" aria-label="Before/after position"><div class="h"></div><button class="fs" aria-label="Open full screen" data-name="${name}">⤢</button></div>`;
   document.getElementById('p1').innerHTML = pairs.map(([n, cap]) => `<figure class="cmp">${frame('p1', n)}<figcaption>${esc(cap)}</figcaption></figure>`).join('');
+  const pairs2 = [['fountain_close', 'Plaza fountain: water and streams'], ['plaza_fountain', 'Fountain under the canopy'], ['plaza_morning', 'Arrival Plaza, morning sun'], ['meadow', 'Turbine Meadow path'], ['skywalk', 'Skywalk Gardens'], ['decay1', 'Plaza walkway, day 1'], ['dome_outside', 'Biodome path'], ['turbine', 'Turbines'], ['lagoon', 'Lagoon toward the evening sun (day 2)'], ['lodge', 'The lodge'], ['decay4', 'Day 4 still decays'], ['night1', 'Night 1 unchanged in mood']];
+  document.getElementById('p2').innerHTML = pairs2.map(([n, cap]) => `<figure class="cmp">${frame('p2', n)}<figcaption>${esc(cap)}</figcaption></figure>`).join('');
+  document.getElementById('refs').innerHTML = [1, 2, 3, 4].map((i) => `<img src="img/p2-ref${i}.jpg" alt="Frutiger Aero reference ${i}" loading="lazy">`).join('');
+  const refRows = [
+    ['Sky', 'Deep royal blue overhead, bright clean cyan at the horizon, no haze', 'Saturated zenith, cyan horizon band, haze cut by about two thirds on clear days'],
+    ['Clouds', 'Brilliant white, crisp cumulus, banks piled on the horizon', 'Crisper, brighter clouds with soft blue bases and a cumulus bank all around the horizon'],
+    ['Sun', 'White-hot core, starburst, lens-flare ghosts', 'Starburst, halo and coloured ghosts, hidden when anything covers the sun'],
+    ['Grass and trees', 'Vivid yellow-lime, sunlit lawns', 'Lime grass blades and lawn texture, fresher foliage, warm light through the blades'],
+    ['Light', 'Bright, warm, clean shadows', 'Warmer sunlight and a warm green bounce fill instead of blue-grey shadows'],
+    ['Bubbles', 'Clear soap bubbles of every size, bright rims, rainbow film, sparkles', 'New bubble shader (fresnel rim, thin-film rainbow, sky reflection, sun glint), giant bubbles overhead, twinkling star sparkles'],
+    ['Water', 'Bright aqua with caustics', 'Brighter aqua and animated caustics in shallow water and pools'],
+    ['Grade', 'High-key, saturated, crisp', 'More saturation and vibrance, no film grain and almost no vignette on clear days, slight warmth'],
+  ];
+  document.getElementById('refRows').innerHTML = refRows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
 
   const wire = (root) => root.querySelectorAll('.frame').forEach((f) => {
     const r = f.querySelector('input');
