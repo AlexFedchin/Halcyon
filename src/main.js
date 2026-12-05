@@ -99,6 +99,7 @@ class Game {
     this.audio.playMusic('m_menu', { fade: 3 });
     addEventListener('pointerdown', () => this.audio.resume(), { once: false });
     addEventListener('keydown', (e) => this.onKey(e));
+    r.domElement.addEventListener('click', () => { if (this.state === 'play' && this.ui.screen === null) this.input.lock(); });
     this.clock = { last: performance.now(), getDelta() { const n = performance.now(); const d = (n - this.last) / 1000; this.last = n; return d; } };
     this.t = 0; this.frames = 0; this.fpsT = 0; this.fps = 0; this.sampleT = 0;
     this.fear = 0; this.glitch = 0; this.hurt = 0;
@@ -143,6 +144,7 @@ class Game {
 
   // ── flow ──
   onAction(act) {
+    if (['new', 'continue', 'resume'].includes(act)) this.input.lock(); // inside the click: browsers require a user gesture
     if (act === 'new') { localStorage.removeItem('halcyon.save'); this.story.orbsTaken.clear(); this.story.notes.clear(); this.begin(1); }
     if (act === 'continue') this.continueGame();
     if (act === 'resume') this.resume();
@@ -293,15 +295,17 @@ class Game {
   onKey(e) {
     if (e.code === 'F8') { e.preventDefault(); this.reportPending = true; return; }
     if (this.state === 'play') {
-      if (e.code === 'Escape' && this.ui.screen === 'note') { this.ui.show(null); this.input.lock(); return; }
+      if (e.code === 'Escape' && this.ui.screen === 'note') { this.closeOverlay(); return; }
       if (e.code === 'Tab') {
-        if (this.ui.screen === 'journal') { this.ui.show(null); this.input.lock(); }
+        if (this.ui.screen === 'journal') this.closeOverlay();
         else { this.ui.fillJournal(this.story, NOTES); this.ui.show('journal'); this.ui.lockExempt = true; this.input.unlock(); setTimeout(() => { this.ui.lockExempt = false; }, 200); }
         return;
       }
-      if (e.code === 'KeyE' && this.ui.screen === 'note') { this.ui.show(null); this.input.lock(); return; }
+      if (e.code === 'KeyE' && this.ui.screen === 'note') { this.closeOverlay(); return; }
     } else if (this.state === 'pause' && e.code === 'Escape') this.resume();
   }
+
+  closeOverlay() { this.ui.show(null); this.input.lock(); this.overlayClosedAt = performance.now(); }
 
   // ── F8: screenshot + state, written next to the session log ──
   async report() {
@@ -436,7 +440,7 @@ class Game {
       this.ui.setObjective(obj);
       const prompt = this.ui.screen === null ? st.interaction() : null;
       this.ui.setPrompt(prompt);
-      if (prompt?.act && this.input.pressed('KeyE') && !this.busy) prompt.act();
+      if (prompt?.act && this.input.pressed('KeyE') && !this.busy && performance.now() - (this.overlayClosedAt || 0) > 250) prompt.act();
       this.ui.setStamina(this.player.stamina, this.player.exhausted);
       this.ui.setBattery(this.player.battery, this.player.flashOn || this.env?.night > 0.5);
       if (obj.target) {
