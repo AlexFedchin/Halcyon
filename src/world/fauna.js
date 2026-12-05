@@ -34,7 +34,7 @@ export class Fauna {
       this.agents.push({ ...a, kind: 'koi', cx: pond.x, cz: pond.z, y: pond.y - 0.35, rad: 2 + this.r() * 3.5, sp: 0.15 + this.r() * 0.15, ph: this.r() * 6.28, dir: this.r() < 0.5 ? 1 : -1 });
     }
     // butterflies in meadow, skywalk gardens and dome
-    const flySpots = [[PLACES.meadow.x, PLACES.meadow.z, 14], [PLACES.skywalk.x, PLACES.skywalk.z, 6], [structs.domeInside?.x ?? 270, structs.domeInside?.z ?? -170, 6], [PLACES.plaza.x + 20, PLACES.plaza.z + 40, 4], [PLACES.highlands.x, PLACES.highlands.z, 6]];
+    const flySpots = [[PLACES.meadow.x, PLACES.meadow.z, 6], [PLACES.skywalk.x, PLACES.skywalk.z, 3], [structs.domeInside?.x ?? 270, structs.domeInside?.z ?? -170, 4], [PLACES.plaza.x + 20, PLACES.plaza.z + 40, 3], [PLACES.highlands.x, PLACES.highlands.z, 3]];
     for (const [fx, fz, n] of flySpots) for (let i = 0; i < n; i++) {
       const a = spawn(fly, 0.12, { speed: 1.6 + this.r() * 0.6 });
       const tint = new THREE.Color().setHSL(this.r() < 0.5 ? 0.08 : 0.58, 0.8, 0.55);
@@ -69,7 +69,7 @@ export class Fauna {
   update(dt, t, env) {
     for (const a of this.agents) {
       const d2 = (a.obj.position.x - env.cam.x) ** 2 + (a.obj.position.z - env.cam.z) ** 2;
-      const near = d2 < 160 * 160;
+      const near = d2 < (a.kind === 'gull' ? 220 * 220 : a.kind === 'fly' ? 70 * 70 : 120 * 120);
       if (a.kind === 'koi') {
         const ang = a.ph + t * a.sp * a.dir;
         a.obj.position.set(a.cx + Math.cos(ang) * a.rad, a.y + Math.sin(t + a.ph) * 0.05, a.cz + Math.sin(ang) * a.rad * 0.8);
@@ -92,7 +92,13 @@ export class Fauna {
       } else if (a.kind === 'jelly') {
         a.obj.position.set(a.x + Math.sin(t * 0.05 + a.ph) * 4, a.depth + Math.sin(t * 0.4 + a.ph) * 0.25 - 1.4, a.z + Math.cos(t * 0.04 + a.ph) * 4);
       }
-      if (near && a.obj.visible) a.mixer.update(dt);
+      if (a.kind === 'jelly' || a.kind === 'koi') a.obj.visible = near && (a.kind !== 'koi' || env.decay < 0.9);
+      if (near && a.obj.visible) {
+        // far animals animate at a lower rate
+        a.acc = (a.acc || 0) + dt;
+        const step = d2 < 40 * 40 ? 0 : 1 / 15;
+        if (a.acc >= step) { a.mixer.update(a.acc); a.acc = 0; }
+      }
     }
     if (this.jellyMats) for (const m of this.jellyMats) m.emissiveIntensity = env.night * 2.2 * (1 - env.decay * 0.5);
   }

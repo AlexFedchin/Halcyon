@@ -92,7 +92,8 @@ class Game {
     // compile shaders up front so the first frames don't stutter
     this.story.startDay(1, { fromSave: true });
     this.applyEnv(0.016, true);
-    try { r.compile(this.scene, this.camera); } catch (e) { log.warn('boot', 'precompile failed: ' + e); }
+    this.ui.loading(1, 'Warming up');
+    await this.warmUp();
     this.state = 'menu';
     this.menuT = 0;
     this.ui.show('menu');
@@ -106,6 +107,32 @@ class Game {
     log.info('boot', 'ready', { bootMs: Math.round(performance.now()) });
     window.__H = this.testHooks();
     this.loop();
+  }
+
+  /**
+   * Compile every shader and upload every texture before play: show everything (hidden LODs,
+   * entities, night-only effects), render full frames from a few viewpoints including the
+   * shadow and post passes, then restore. Without this the first seconds of play stutter.
+   */
+  async warmUp() {
+    const t0 = performance.now();
+    const r = this.renderer;
+    const hidden = [];
+    this.scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } if (o.isInstancedMesh && o.count === 0) { o.userData.wc = true; o.count = 1; } });
+    const p0 = r.info.programs.length;
+    try { await r.compileAsync(this.scene, this.camera); } catch (e) { log.warn('boot', 'compileAsync failed: ' + e); }
+    const views = [[0, 40, 20, 0], [30, 30, -255, 2.4], [-250, 20, -15, 1.7], [270, 25, -170, 0]];
+    for (const [x, y, z, yaw] of views) {
+      this.camera.position.set(x, y, z); this.camera.rotation.set(0, yaw, 0); this.camera.updateMatrixWorld();
+      this.world.update(0.016, this.t || 0, { decay: 0, day: 1, night: 0, storm: 0, lampsOn: 1, flicker: 0 });
+      this.scene.traverse((o) => { if (o.userData.wc && o.count === 0) o.count = 1; });
+      this.post.render(0.016);
+      await new Promise((res) => requestAnimationFrame(res));
+    }
+    for (const o of hidden) o.visible = false;
+    this.scene.traverse((o) => { if (o.userData.wc) { delete o.userData.wc; } });
+    this.world.flora.dirty = true;
+    log.info('boot', `warm-up ${Math.round(performance.now() - t0)} ms, ${r.info.programs.length - p0} programs, ${r.info.memory.textures} textures`);
   }
 
   // ── settings ──

@@ -176,7 +176,7 @@ export class Player {
     if (this.flashOn) this.battery = Math.max(0, this.battery - dt / 420);
     const flick = this.battery < 0.15 ? (Math.sin(gameTime * 31) * Math.sin(gameTime * 7.3) > 0.6 ? 0.2 : 1) : 1;
     this.flash.intensity = this.flashOn && this.battery > 0 ? 55 * flick * (0.4 + this.battery * 0.6) : 0;
-    this.flash.castShadow = this.flash.intensity > 0;
+    this.flash.shadow.autoUpdate = this.flash.intensity > 0;
   }
 
   step(dt) {

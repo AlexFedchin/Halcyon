@@ -150,7 +150,7 @@ export class World {
   update(dt, t, env) {
     const cam = this.camera.position;
     this.terrain.update(cam, this.q.lod);
-    this.flora.update(cam);
+    this.flora.update(cam, this.camera);
     for (const g of this.grass) g.update(cam, this.sunDir || new THREE.Vector3(0, 1, 0), this.sunColor || new THREE.Color(1, 1, 1));
     updateProps(this.props, dt, t, env.decay, env.day);
     this.fx.update(dt, t, { ...env, cam });

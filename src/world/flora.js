@@ -287,89 +287,63 @@ export class Flora {
     }
   }
 
+  /**
+   * One set of instanced meshes per variant part for the whole island: near (full detail, casts
+   * shadows), mid (simplified, casts) and far (simplified, no shadow). Every few frames the
+   * visible instances are re-packed into them by distance and view (a few hundred draws in all,
+   * instead of one per variant per map cell).
+   */
   build(quality) {
-    const half = WORLD.size / 2;
-    const ncell = Math.ceil(WORLD.size / CELL);
-    const cellMap = new Map();
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), pos = new THREE.Vector3();
-    for (const [v, list] of this.inst) {
-      const byCell = new Map();
-      for (const it of list) {
-        const ci = Math.min(ncell - 1, Math.max(0, Math.floor((it.x + half) / CELL)));
-        const cj = Math.min(ncell - 1, Math.max(0, Math.floor((it.z + half) / CELL)));
-        const key = cj * ncell + ci;
-        if (!byCell.has(key)) byCell.set(key, []);
-        byCell.get(key).push(it);
-      }
-      for (const [key, items] of byCell) {
-        if (!cellMap.has(key)) {
-          const g = new THREE.Group();
-          const ci = key % ncell, cj = Math.floor(key / ncell);
-          cellMap.set(key, { group: g, cx: -half + (ci + 0.5) * CELL, cz: -half + (cj + 0.5) * CELL, meshes: [] });
-          this.group.add(g);
-        }
-        const cell = cellMap.get(key);
-        const avgS = items.reduce((a, it) => a + it.s, 0) / items.length;
-        const small = v.height * avgS < 2.5;
-        for (const part of v.parts) {
-          const im = new THREE.InstancedMesh(part.geometry, part.material, items.length);
-          items.forEach((it, k) => {
-            q.setFromAxisAngle(up, it.ry);
-            im.setMatrixAt(k, m4.compose(pos.set(it.x, it.y, it.z), q, sc.setScalar(it.s)));
-          });
-          im.userData.items = items;
-          im.userData.variant = v;
-          im.userData.small = small;
-          im.receiveShadow = true;
-          im.computeBoundingSphere();
-          cell.group.add(im);
-          cell.meshes.push(im);
-          if (part.lod && part.lod !== part.geometry) {
-            const lo = new THREE.InstancedMesh(part.lod, part.material, items.length);
-            lo.instanceMatrix = im.instanceMatrix;   // same instances
-            lo.boundingSphere = im.boundingSphere;
-            lo.userData = { ...im.userData, isLod: true };
-            lo.castShadow = false; lo.receiveShadow = true;
-            lo.visible = false;
-            cell.group.add(lo);
-            im.userData.lodMesh = lo;
-          }
-        }
-      }
-    }
-    this.cells = [...cellMap.values()];
     this.maxDist = quality.floraDist || 700;
+    this.batches = [];
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), pos = new THREE.Vector3();
+    const deadSet = new Set(this.K.dead);
+    for (const [v, items] of this.inst) {
+      const n = items.length;
+      const mats = new Float32Array(n * 16);
+      items.forEach((it, k) => {
+        q.setFromAxisAngle(up, it.ry);
+        m4.compose(pos.set(it.x, it.y, it.z), q, sc.setScalar(it.s)).toArray(mats, k * 16);
+        it.h = it.h ?? Math.abs(Math.sin(it.x * 12.9898 + it.z * 78.233)) % 1;
+      });
+      const avgS = items.reduce((a, it) => a + it.s, 0) / n;
+      const small = v.height * avgS < 2.5;
+      const parts = v.parts.map((part) => {
+        const make = (geo, cast) => {
+          const im = new THREE.InstancedMesh(geo, part.material, n);
+          im.count = 0; im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = true;
+          this.group.add(im);
+          return im;
+        };
+        const lod = part.lod || part.geometry;
+        const near = make(part.geometry, !small);
+        const mid = make(lod, !small);
+        const far = make(lod, false);
+        mid.userData.noAO = true; far.userData.noAO = true;
+        return { near, mid, far };
+      });
+      this.batches.push({ v, items, mats, small, parts, dead: deadSet.has(v), radius: Math.max(v.height, v.radius * 2) });
+    }
     this.applyStage(0);
+    this.lastCam = new THREE.Vector3(1e9, 0, 0);
+    this.lastDir = new THREE.Vector3();
     return this.group;
   }
 
-  /** Decay stages: 0 lush, 1 some trees die (dead oaks appear), 2 dead bushes too. */
+  /** Decay stages: 0 lush, 1 a share of the trees die (dead oaks stand in), 2 more die, dead bushes. */
   applyStage(stage) {
     this.stage = stage;
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), pos = new THREE.Vector3();
-    const deadSet = new Set(this.K.dead);
-    for (const cell of this.cells) for (const im of cell.meshes) {
-      const v = im.userData.variant;
-      const items = im.userData.items;
-      let changed = false;
-      items.forEach((it, k) => {
-        let show = true;
-        if (it.stage === 2) show = stage >= 2;
-        if (it.stage === 1 && stage >= 1) {
-          // a share of the living trees has died
-          const h = Math.abs(Math.sin(it.x * 12.9898 + it.z * 78.233)) % 1;
-          if (!deadSet.has(v) && h < (stage >= 2 ? 0.45 : 0.22)) show = false;
-        }
-        if (it.deadFor && stage < 1) show = false;
-        q.setFromAxisAngle(up, it.ry);
-        im.setMatrixAt(k, m4.compose(pos.set(it.x, it.y, it.z), q, sc.setScalar(show ? it.s : 0)));
-        changed = true;
-      });
-      if (changed) im.instanceMatrix.needsUpdate = true;
+    for (const b of this.batches) for (const it of b.items) {
+      let show = true;
+      if (it.stage === 1 && !b.dead) show = !((stage >= 1 && it.h < 0.22) || (stage >= 2 && it.h < 0.45));
+      else if (it.stage === 2) show = stage >= 2;
+      else if (it.stage === 3) show = (stage >= 1 && it.deadH < 0.22) || (stage >= 2 && it.deadH < 0.45);
+      it.show = show;
     }
+    this.dirty = true;
   }
 
-  /** Dead oaks standing where the dying trees were (created once, shown from stage 1). */
+  /** Dead oaks standing where the dying trees were (shown from stage 1). */
   addDeadTwins() {
     const list = [];
     for (const [v, items] of this.inst) {
@@ -385,49 +359,58 @@ export class Flora {
       if (!v) return;
       const arr = this.inst.get(v);
       const rec = arr[arr.length - 1];
-      rec.stage = 3;            // custom: visible from stage 1 when h<0.22, from 2 when h<0.45
+      rec.stage = 3;
       rec.deadH = it.h;
     });
   }
 
-  update(cam) {
+  update(cam, camera) {
+    // re-pack only when the view has changed enough (or the stage changed)
+    this.frame = (this.frame || 0) + 1;
+    const dir = camera ? camera.getWorldDirection(_dir) : _dir.set(0, 0, -1);
+    const moved = cam.distanceToSquared(this.lastCam) > 4 || dir.dot(this.lastDir) < 0.995;
+    if (!this.dirty && !moved && this.frame % 20) return;
+    this.dirty = false;
+    this.lastCam.copy(cam); this.lastDir.copy(dir);
+    if (camera) { _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm); }
     const smallDist = Math.min(150, this.maxDist * 0.22);
-    for (const c of this.cells) {
-      const d = Math.max(0, Math.hypot(c.cx - cam.x, c.cz - cam.z) - CELL * 0.7);
-      c.group.visible = d < this.maxDist;
-      if (!c.group.visible) continue;
-      const near = d < 45;
-      for (const m of c.meshes) {
-        const show = m.userData.small ? d < smallDist : true;
-        const lo = m.userData.lodMesh;
-        m.visible = show && (near || !lo);
-        m.castShadow = m.visible && !m.userData.small;
-        m.userData.noAO = !near;
-        if (lo) { lo.visible = show && !near; lo.userData.noAO = true; lo.castShadow = lo.visible && !m.userData.small && d < 130; }
+    const nearD = 45, midD = 130, maxD = this.maxDist;
+    for (const b of this.batches) {
+      let nN = 0, nM = 0, nF = 0;
+      const lim = b.small ? smallDist : maxD;
+      const P0 = b.parts[0];
+      const arrN = P0.near.instanceMatrix.array, arrM = P0.mid.instanceMatrix.array, arrF = P0.far.instanceMatrix.array;
+      for (let k = 0; k < b.items.length; k++) {
+        const it = b.items[k];
+        if (!it.show) continue;
+        const dx = it.x - cam.x, dz = it.z - cam.z;
+        const d = Math.sqrt(dx * dx + dz * dz);
+        if (d > lim) continue;
+        const r = b.radius * it.s;
+        if (camera && d > r + 8) {
+          _sph.center.set(it.x, it.y + r * 0.4, it.z); _sph.radius = r + 6;
+          if (!_fr.intersectsSphere(_sph)) {
+            // keep near shadow casters just behind the camera
+            if (d > 35 || b.small) continue;
+          }
+        }
+        if (d < nearD) { arrN.set(b.mats.subarray(k * 16, k * 16 + 16), nN * 16); nN++; }
+        else if (d < midD) { arrM.set(b.mats.subarray(k * 16, k * 16 + 16), nM * 16); nM++; }
+        else { arrF.set(b.mats.subarray(k * 16, k * 16 + 16), nF * 16); nF++; }
+      }
+      for (let p = 0; p < b.parts.length; p++) {
+        const P = b.parts[p];
+        if (p > 0) { P.near.instanceMatrix.array.set(arrN.subarray(0, nN * 16)); P.mid.instanceMatrix.array.set(arrM.subarray(0, nM * 16)); P.far.instanceMatrix.array.set(arrF.subarray(0, nF * 16)); }
+        P.near.count = nN; P.mid.count = nM; P.far.count = nF;
+        P.near.visible = nN > 0; P.mid.visible = nM > 0; P.far.visible = nF > 0;
+        for (const [m, c] of [[P.near, nN], [P.mid, nM], [P.far, nF]]) if (c) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, c * 16); m.instanceMatrix.needsUpdate = true; }
       }
     }
   }
 }
 
-export function floraStageFix(flora) {
-  // dead twins (stage 3) follow the death of their living tree
-  const orig = flora.applyStage.bind(flora);
-  flora.applyStage = (stage) => {
-    orig(stage);
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), pos = new THREE.Vector3();
-    for (const cell of flora.cells) for (const im of cell.meshes) {
-      const items = im.userData.items;
-      if (!items.some((it) => it.stage === 3)) continue;
-      items.forEach((it, k) => {
-        if (it.stage !== 3) return;
-        const show = (stage >= 1 && it.deadH < 0.22) || (stage >= 2 && it.deadH < 0.45);
-        q.setFromAxisAngle(up, it.ry);
-        im.setMatrixAt(k, m4.compose(pos.set(it.x, it.y, it.z), q, sc.setScalar(show ? it.s : 0)));
-      });
-      im.instanceMatrix.needsUpdate = true;
-    }
-  };
-  return flora;
-}
+const _dir = new THREE.Vector3(), _pm = new THREE.Matrix4(), _fr = new THREE.Frustum(), _sph = new THREE.Sphere();
+
+export function floraStageFix(flora) { return flora; }
 
 export { registerTree };
