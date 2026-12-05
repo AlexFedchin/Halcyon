@@ -48,8 +48,8 @@ export function waterMaterial(terrain, { ocean = true, flow = null, depth = 1.2,
   const u = {
     tWave: { value: normalTex }, tHeight: { value: terrain.heightTex }, uSize: { value: WORLD.size },
     uFixedDepth: { value: ocean ? -1 : depth },
-    uShallow: { value: new THREE.Color(tint?.shallow ?? 0x5ff2e6) },
-    uDeep: { value: new THREE.Color(tint?.deep ?? 0x0a62a8) },
+    uShallow: { value: new THREE.Color(tint?.shallow ?? 0x6ff7ff) },
+    uDeep: { value: new THREE.Color(tint?.deep ?? 0x1280d0) },
     uFlow: { value: flow ? 1 : 0 },
   };
   mat.userData.waterUniforms = u;
@@ -71,6 +71,18 @@ export function waterMaterial(terrain, { ocean = true, flow = null, depth = 1.2,
         uniform vec3 uShallow; uniform vec3 uDeep; uniform float uTime; uniform float uDecay; uniform float uNight; uniform float uFlow;
         varying vec3 vWPos; varying vec2 vUv2;
         ${GLSL_NOISE}
+        // animated caustics (tileable on a 2*pi domain)
+        float caustic(vec2 p, float t) {
+          p = mod(p, 6.2831853) - 250.0;
+          vec2 i = p; float c = 1.0; float inten = 0.005;
+          for (int n = 0; n < 4; n++) {
+            float tt = t * (1.0 - (3.5 / float(n + 1)));
+            i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));
+            c += 1.0 / length(vec2(p.x / (sin(i.x + tt) / inten), p.y / (cos(i.y + tt) / inten)));
+          }
+          c /= 4.0; c = 1.17 - pow(c, 1.4);
+          return clamp(pow(abs(c), 8.0), 0.0, 1.5);
+        }
         float wDepth() {
           if (uFixedDepth > 0.0) return uFixedDepth;
           float th = texture2D(tHeight, (vWPos.xz + uSize * 0.5) / uSize).r;
@@ -82,6 +94,9 @@ export function waterMaterial(terrain, { ocean = true, flow = null, depth = 1.2,
         vec3 shallow = mix(uShallow, vec3(0.42, 0.55, 0.38), uDecay * 0.8);
         vec3 deep = mix(uDeep, vec3(0.06, 0.16, 0.14), uDecay * 0.85);
         vec3 wcol = mix(shallow, deep, smoothstep(0.0, 6.0, dep));
+        float cau = 0.0;
+        if (dep < 4.5 && camDist < 220.0) cau = caustic(vWPos.xz * 0.9, uTime * 0.6) * smoothstep(4.5, 0.2, dep) * smoothstep(220.0, 120.0, camDist);
+        wcol += vec3(0.75, 1.0, 1.0) * cau * 0.45 * (1.0 - uDecay);
         wcol *= mix(1.0, 0.25, uNight);
         diffuseColor.rgb = wcol;
         // shoreline foam

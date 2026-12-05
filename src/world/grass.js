@@ -132,8 +132,8 @@ export class GrassLayer {
             objectNormal = normalize(mix(vec3(-sa, 0.0, ca), gN, ${flowers ? '0.5' : '0.65'}));
           }
           float colVar = aRand.z;
-          vec3 c0 = mix(vec3(0.10, 0.30, 0.04), vec3(0.20, 0.42, 0.06), colVar);
-          vec3 c1 = mix(vec3(0.42, 0.66, 0.16), vec3(0.62, 0.74, 0.22), colVar * patchN);
+          vec3 c0 = mix(vec3(0.13, 0.36, 0.035), vec3(0.22, 0.48, 0.05), colVar);
+          vec3 c1 = mix(vec3(0.50, 0.80, 0.14), vec3(0.70, 0.90, 0.22), colVar * patchN);
           vec3 dryC = vec3(0.62, 0.55, 0.28);
           vGCol = mix(c0, c1, position.y);
           vGCol = mix(vGCol, dryC * mix(0.6, 1.0, position.y), clamp(uDecay * 1.2 * (0.5 + patchN), 0.0, 0.9));
@@ -168,7 +168,7 @@ export class GrassLayer {
             vec3 V = normalize(vViewPosition);
             vec3 L = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
             float back = pow(clamp(dot(V, L), 0.0, 1.0), 3.0);
-            totalEmissiveRadiance += vGCol * uSunCol * back * vTip * 0.35;
+            totalEmissiveRadiance += vGCol * uSunCol * (back * 0.6 + 0.06) * vTip;
           }`);
     });
     register(mat);

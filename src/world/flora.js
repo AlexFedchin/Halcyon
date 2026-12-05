@@ -23,6 +23,7 @@ function fixFoliage(mat, { h, amp, flutter, wind = true }) {
     mat.shadowSide = THREE.DoubleSide;
     mat.alphaToCoverage = true;
     if (wind) addWind(mat, { h, amp, flutter });
+    if (mat.color) mat.color.multiply(new THREE.Color(1.08, 1.22, 0.88));   // fresh, sunlit leaves
   }
   if (mat.roughness !== undefined) mat.roughness = Math.max(mat.roughness, 0.55);
   mat.envMapIntensity = 0.8;

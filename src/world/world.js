@@ -11,6 +11,8 @@ import { buildStructures, getPads, SKY, DOME, SPIRE, LODGE } from './structures.
 import { loadFloraKinds, Flora, floraStageFix } from './flora.js';
 import { buildProps, updateProps, drawSign } from './props.js';
 import { FX } from './fx.js';
+import { Fountain } from './fountain.js';
+import { Bubbles } from './bubbles.js';
 import { Fauna } from './fauna.js';
 import { Sky } from '../render/sky.js';
 import { attachCSM, shared, registerTree } from '../render/materials.js';
@@ -55,7 +57,11 @@ export class World {
       for (const c of this.flora.colliders) if (c.r > 0.2) this.collision.addCylinder(c.x, c.y, c.z, c.r, c.h, 8);
     });
     await step('Waking the wildlife', 0.8, async () => { this.fauna = new Fauna(); scene.add(await this.fauna.build(this.terrain, this.structs)); });
-    await step('Turning on the water', 0.86, () => { this.fx = new FX(scene, this.terrain, this.structs, this.q); });
+    await step('Turning on the water', 0.86, () => {
+      this.fx = new FX(scene, this.terrain, this.structs, this.q);
+      this.fountains = (this.structs.fountains || []).map((f) => new Fountain(scene, this.terrain, f));
+      this.bubbles = new Bubbles(scene, this.terrain, this.q);
+    });
     await step('Growing grass', 0.9, () => { this.grass = buildGrass(this.terrain, this.q); for (const g of this.grass) scene.add(g.mesh); });
     await step('Solidifying', 0.93, () => this.collision.build());
     log.info('boot', 'collision triangles ' + this.collision.triangles);
@@ -117,8 +123,8 @@ export class World {
     const useMoon = night > 0.5;
     const dir = (useMoon ? moon : sun).clone().negate();
     this.csm.lightDirection.copy(dir);
-    const sunCol = new THREE.Color().setRGB(1, 0.97, 0.9).lerp(new THREE.Color(1, 0.62, 0.35), golden);
-    const sunInt = smooth(-0.02, 0.15, sun.y) * 2.9 * (1 - storm * 0.75) * (1 - set.cover * 0.35);
+    const sunCol = new THREE.Color().setRGB(1, 0.955, 0.86).lerp(new THREE.Color(1, 0.62, 0.35), golden);
+    const sunInt = smooth(-0.02, 0.15, sun.y) * 3.3 * (1 - storm * 0.75) * (1 - set.cover * 0.35);
     const moonCol = new THREE.Color(0.55, 0.65, 1.0);
     const moonInt = night * 0.32 * (1 - storm * 0.7) * (1 - set.decay * 0.5);
     for (const l of this.csm.lights) {
@@ -127,18 +133,21 @@ export class World {
     }
     this.sunColor = sunCol; this.sunDir = sun;
     // image-based light from the sky
-    this.scene.environmentIntensity = lerp(1.0, 0.18, night) * (1 - storm * 0.35);
+    this.scene.environmentIntensity = lerp(0.78, 0.18, night) * (1 - storm * 0.35);
     this.sky.updateEnv(this.renderer, this.scene, false, t);
-    this.hemi.intensity = night * 0.25;
-    this.hemi.color.setRGB(0.35, 0.45, 0.75);
+    // daylight fill: soft sky from above and a warm green bounce from the lawns (no blue-grey shadows)
+    const dayK = 1 - night;
+    this.hemi.color.setRGB(lerp(0.35, 0.86, dayK), lerp(0.45, 0.93, dayK), lerp(0.75, 1.0, dayK));
+    this.hemi.groundColor.setRGB(lerp(0.1, 0.62, dayK), lerp(0.1, 0.66, dayK), lerp(0.12, 0.34, dayK));
+    this.hemi.intensity = night * 0.25 + dayK * 0.75 * (1 - set.decay * 0.6);
     // fog: aerial perspective by day, thick dark haze late
-    const fogDay = new THREE.Color(0.72, 0.86, 1.0).lerp(new THREE.Color(1.0, 0.72, 0.5), golden * 0.6);
+    const fogDay = new THREE.Color(0.58, 0.84, 1.0).lerp(new THREE.Color(1.0, 0.72, 0.5), golden * 0.6);
     const fogNight = new THREE.Color(0.02, 0.03, 0.05);
     const fc = fogDay.lerp(fogNight, night);
     const grey = (fc.r + fc.g + fc.b) / 3;
     fc.lerp(new THREE.Color(grey, grey * 1.02, grey * 0.98), set.decay * 0.7);
     this.scene.fog.color.copy(fc);
-    this.scene.fog.density = (0.0009 + set.decay * 0.0016 + night * 0.004 * (0.3 + set.decay)) * set.fog * (1 + storm * 0.6);
+    this.scene.fog.density = (0.00035 + set.decay * 0.0022 + night * 0.004 * (0.3 + set.decay)) * set.fog * (1 + storm * 0.6);
     // wind
     shared.uWindStrength.value = set.wind * (1 + storm * 0.8);
     shared.uWind.value.set(Math.cos(t * 0.03) * 1.0, Math.sin(t * 0.021) * 0.6 + 0.3);
@@ -154,6 +163,8 @@ export class World {
     for (const g of this.grass) g.update(cam, this.sunDir || new THREE.Vector3(0, 1, 0), this.sunColor || new THREE.Color(1, 1, 1));
     updateProps(this.props, dt, t, env.decay, env.day);
     this.fx.update(dt, t, { ...env, cam });
+    for (const f of this.fountains) f.update(dt, env.decay < 0.95 && Math.hypot(cam.x - f.f.x, cam.z - f.f.z) < 400);
+    this.bubbles.update(dt, t, { ...env, cam, camera: this.camera, sunDir: this.sunDir, onGrass: true });
     this.fauna.update(dt, t, { ...env, cam, terrain: this.terrain });
     this.csm.update();
   }

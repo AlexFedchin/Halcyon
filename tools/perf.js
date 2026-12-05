@@ -18,7 +18,9 @@ const quality = process.argv.find((a) => /^(low|medium|high|ultra)$/.test(a)) ||
 
 app.whenReady().then(async () => {
   protocol.handle('app', (req) => net.fetch(pathToFileURL(path.join(__dirname, '..', 'app', decodeURIComponent(new URL(req.url).pathname))).toString()));
-  win = new BrowserWindow({ width: 1920, height: 1080, show: true, x: 0, y: 0, webPreferences: { preload: path.join(__dirname, '..', 'electron', 'preload.js'), backgroundThrottling: false } });
+  const off = !!process.env.PERF_OFFSCREEN;
+  win = new BrowserWindow({ width: 1920, height: 1080, show: !off, x: 0, y: 0, webPreferences: { preload: path.join(__dirname, '..', 'electron', 'preload.js'), backgroundThrottling: false, offscreen: off } });
+  if (off) win.webContents.setFrameRate(240);
   win.webContents.setAudioMuted(true);
   const t0 = Date.now();
   await win.loadURL(`app://halcyon/index.html?test&quality=${quality}`);

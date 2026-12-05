@@ -29,17 +29,18 @@ vec3 atmosphere(vec3 d, vec3 sun) {
   float golden = smoothstep(0.35, 0.02, sy) * smoothstep(-0.15, 0.02, sy);
   float up = max(d.y, 0.0);
   // Frutiger blue: deep saturated zenith, luminous cyan-white horizon
-  vec3 zen = mix(vec3(0.010, 0.018, 0.045), vec3(0.06, 0.30, 0.92), day);
-  vec3 hor = mix(vec3(0.03, 0.05, 0.10), vec3(0.62, 0.86, 1.0), day);
+  vec3 zen = mix(vec3(0.010, 0.018, 0.045), vec3(0.012, 0.13, 0.80), day);
+  vec3 hor = mix(vec3(0.03, 0.05, 0.10), vec3(0.36, 0.78, 1.0), day);
   hor = mix(hor, vec3(1.0, 0.55, 0.28), golden * 0.85);
   zen = mix(zen, vec3(0.14, 0.22, 0.55), golden * 0.4);
-  float t = pow(1.0 - up, 4.0);
+  float t = pow(1.0 - up, 3.2);
   vec3 col = mix(zen, hor, t);
+  col = mix(col, vec3(0.75, 0.93, 1.0) * mix(0.05, 1.0, day), pow(1.0 - up, 14.0) * 0.6);
   // below the horizon: a hazy continuation (the ocean reflects this)
   if (d.y < 0.0) col = mix(hor, hor * vec3(0.55, 0.7, 0.85), clamp(-d.y * 3.0, 0.0, 1.0));
   // sun glow (Mie) and the warm band toward the sun at sunset
   float cs = max(dot(d, sun), 0.0);
-  col += vec3(1.0, 0.85, 0.6) * pow(cs, 8.0) * 0.35 * day;
+  col += vec3(1.0, 0.95, 0.85) * pow(cs, 8.0) * 0.45 * day + vec3(1.0, 0.97, 0.9) * pow(cs, 90.0) * 2.0 * day;
   col += vec3(1.0, 0.6, 0.3) * pow(cs, 3.0) * golden * 0.6 * (1.0 - up);
   return col;
 }
@@ -71,27 +72,34 @@ void main() {
 
   // sun disc
   float cs = dot(d, sun);
-  col += vec3(1.0, 0.95, 0.85) * smoothstep(0.99955, 0.9997, cs) * 30.0 * day * (1.0 - uStorm * 0.9);
+  col += vec3(1.0, 0.97, 0.92) * smoothstep(0.9993, 0.9996, cs) * 40.0 * day * (1.0 - uStorm * 0.9);
 
   // ── clouds: a slab seen in perspective ──
   if (d.y > 0.0) {
     vec2 uv = d.xz / (d.y + 0.08) * 1.6;
     vec2 wind = vec2(uTime * 0.0035, uTime * 0.0012);
-    float cov = mix(0.56, 0.36, uCover);
+    float cov = mix(0.56, 0.36, uCover) - uStorm * 0.3;
     float n = fbm(uv + wind);
-    float dens = smoothstep(cov, cov + 0.32, n);
     float detail = fbm(uv * 3.1 - wind * 2.0);
-    dens *= 0.75 + 0.5 * detail;
-    dens = clamp(dens, 0.0, 1.0) * smoothstep(0.0, 0.12, d.y);
+    float dens = smoothstep(cov, cov + 0.16, n + (detail - 0.5) * 0.18);
+    // cumulus bank piled along the horizon
+    float az = atan(d.z, d.x);
+    float bankN = fbm(vec2(az * 5.0, 0.0) + vec2(uTime * 0.001, 0.0)) * 0.8 + fbm(vec2(az * 17.0, d.y * 24.0)) * 0.35;
+    float bankTop = 0.04 + 0.16 * bankN * mix(0.55, 1.0, uCover + 0.3);
+    float bank = smoothstep(bankTop, bankTop - 0.035, d.y) * smoothstep(0.0, 0.015, d.y);
+    dens = max(dens * smoothstep(0.03, 0.14, d.y), bank);
+    dens = clamp(dens, 0.0, 1.0);
     // self shadowing: step toward the sun
     vec2 toSun = normalize(sun.xz + 1e-4) * 0.06;
     float n2 = fbm(uv + wind + toSun);
     float shadow = smoothstep(cov, cov + 0.45, n2);
-    vec3 lit = mix(vec3(1.0, 0.99, 0.97), vec3(1.0, 0.72, 0.5), smoothstep(0.35, 0.0, sun.y)) * mix(0.08, 1.15, day);
-    vec3 shade = mix(vec3(0.03, 0.04, 0.07), vec3(0.58, 0.68, 0.82), day);
-    vec3 cc = mix(lit, shade, shadow * 0.8);
+    vec3 lit = mix(vec3(1.0, 0.995, 0.98), vec3(1.0, 0.72, 0.5), smoothstep(0.35, 0.0, sun.y)) * mix(0.08, 1.32, day);
+    vec3 shade = mix(vec3(0.03, 0.04, 0.07), vec3(0.74, 0.83, 0.96), day);
+    // bank clouds: bright tops, soft blue-grey bases
+    float bankShade = bank * smoothstep(bankTop, 0.0, d.y) * 0.5;
+    vec3 cc = mix(lit, shade, clamp(shadow * 0.55 + bankShade, 0.0, 1.0));
     // silver lining near the sun
-    cc += vec3(1.0, 0.9, 0.75) * pow(max(cs, 0.0), 12.0) * (1.0 - dens) * 2.0 * day;
+    cc += vec3(1.0, 0.95, 0.85) * pow(max(cs, 0.0), 24.0) * (1.0 - dens) * 0.9 * day;
     // storm clouds: darker, heavier
     cc = mix(cc, cc * 0.35, uStorm);
     col = mix(col, cc, dens * mix(0.92, 1.0, uStorm));
@@ -102,7 +110,7 @@ void main() {
   // decay: drained, tinted sky
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(col, vec3(l) * uTint, clamp(uDecay * 0.8, 0.0, 0.85));
-  col = mix(col, col * vec3(0.55, 0.58, 0.62), uStorm * 0.6);
+  col = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * vec3(0.5, 0.53, 0.56), uStorm * 0.8);
   gl_FragColor = vec4(col * uEnv, 1.0);
 }`;
 

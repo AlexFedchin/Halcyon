@@ -28,7 +28,7 @@ export class FX {
     this.group = new THREE.Group(); this.group.name = 'fx';
     scene.add(this.group);
     this.buildPools();
-    this.buildFountains();
+    this.jets = []; // the fountain lives in fountain.js
     this.buildWaterfalls();
     this.buildBubbles();
     this.buildFireflies();
@@ -146,7 +146,7 @@ export class FX {
   }
 
   buildBubbles() {
-    const n = this.q.particles >= 2 ? 90 : 45;
+    const n = 0; // bubbles live in bubbles.js
     const geo = new THREE.SphereGeometry(1, 24, 16);
     const mat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff, metalness: 0, roughness: 0.02, transparent: true, opacity: 0.16,
@@ -279,7 +279,8 @@ export class FX {
           const wx = cam.x + f.x + Math.sin(t * 0.3 + f.ph) * 2, wz = cam.z + f.z + Math.cos(t * 0.27 + f.ph) * 2;
           const blink = Math.max(0, Math.sin(t * 1.7 + f.ph * 3));
           this.ffPos[i * 3] = wx; this.ffPos[i * 3 + 2] = wz;
-          this.ffPos[i * 3 + 1] = blink > 0.2 ? this.t.height(wx, wz) + f.h + Math.sin(t + f.ph) * 0.3 : -999;
+          const near = (wx - cam.x) ** 2 + (wz - cam.z) ** 2 < 16;
+          this.ffPos[i * 3 + 1] = blink > 0.2 && !near ? this.t.height(wx, wz) + f.h + Math.sin(t + f.ph) * 0.3 : -999;
           void x; void z;
         });
         this.fireflies.geometry.attributes.position.needsUpdate = true;

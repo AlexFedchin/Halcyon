@@ -43,8 +43,8 @@ export async function buildPalette() {
     ['plastic', 'metal', 'marble', 'tiles', 'pooltile', 'concrete', 'wood', 'paving'].map(loadPBR));
   // the plastic set is a fine white grain: reuse its normal/roughness under coloured glossy shells
   const glossy = (color, name) => pbr(plastic, { physical: true, color, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05, normal: 0.25, name });
-  M.white = glossy(0xe6ecf0, 'white');
-  M.white.envMapIntensity = 0.75;
+  M.white = glossy(0xf1f5f7, 'white');
+  M.white.envMapIntensity = 0.5;
   M.pearl = glossy(0xe8f1f6, 'pearl');
   M.aqua = glossy(0x22c3c9, 'aqua');
   M.sky = glossy(0x3aa2f2, 'sky');
@@ -52,8 +52,8 @@ export async function buildPalette() {
   M.navy = glossy(0x1b4f86, 'navy');
   M.chrome = pbr(metal, { color: 0xdde6ee, roughness: 0.55, metalness: 1, name: 'chrome', envMapIntensity: 1.2 });
   M.steel = pbr(metal, { color: 0xb8c4cf, roughness: 1, metalness: 1, name: 'steel' });
-  M.marble = pbr(marble, { roughness: 0.75, name: 'marble', envMapIntensity: 0.4, color: 0xd8dde0 });
-  M.tiles = pbr(tiles, { roughness: 0.9, name: 'tiles', color: 0xd9e3ea });
+  M.marble = pbr(marble, { roughness: 0.78, name: 'marble', envMapIntensity: 0.25, color: 0xe6e1d8 });
+  M.tiles = pbr(tiles, { roughness: 0.9, name: 'tiles', color: 0xeef3f6 });
   M.pool = pbr(pool, { roughness: 0.8, color: 0xbfe8ff, name: 'pooltile' });
   M.concrete = pbr(concrete, { roughness: 1, name: 'concrete' });
   M.wood = pbr(wood, { roughness: 1, name: 'wood', color: 0xe8dccb });

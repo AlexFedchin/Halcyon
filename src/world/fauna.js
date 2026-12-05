@@ -37,8 +37,10 @@ export class Fauna {
     const flySpots = [[PLACES.meadow.x, PLACES.meadow.z, 6], [PLACES.skywalk.x, PLACES.skywalk.z, 3], [structs.domeInside?.x ?? 270, structs.domeInside?.z ?? -170, 4], [PLACES.plaza.x + 20, PLACES.plaza.z + 40, 3], [PLACES.highlands.x, PLACES.highlands.z, 3]];
     for (const [fx, fz, n] of flySpots) for (let i = 0; i < n; i++) {
       const a = spawn(fly, 0.12, { speed: 1.6 + this.r() * 0.6 });
-      const tint = new THREE.Color().setHSL(this.r() < 0.5 ? 0.08 : 0.58, 0.8, 0.55);
-      a.obj.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color?.lerp(tint, 0.15); } });
+      // morpho blue, like the butterflies of the old desktop wallpapers (a few stay orange)
+      const blue = this.r() < 0.75;
+      const tint = blue ? new THREE.Color(0.15, 0.45, 1.0) : new THREE.Color(1.0, 0.6, 0.15);
+      a.obj.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); if (o.material.color) o.material.color.multiply(tint).multiplyScalar(blue ? 1.6 : 1.1); if (blue) { o.material.emissive = new THREE.Color(0.02, 0.08, 0.25); } } });
       this.agents.push({ ...a, kind: 'fly', hx: fx + (this.r() - 0.5) * 50, hz: fz + (this.r() - 0.5) * 50, ph: this.r() * 100, sp: 0.6 + this.r() * 0.5 });
     }
     // gulls circling the lagoon and coast

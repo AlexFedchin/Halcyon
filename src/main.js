@@ -120,14 +120,16 @@ class Game {
     const hidden = [];
     this.scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } if (o.isInstancedMesh && o.count === 0) { o.userData.wc = true; o.count = 1; } });
     const p0 = r.info.programs.length;
-    try { await r.compileAsync(this.scene, this.camera); } catch (e) { log.warn('boot', 'compileAsync failed: ' + e); }
+    // never let warm-up hang the game: every wait has a timeout
+    const within = (p, ms, what) => Promise.race([p, new Promise((res) => setTimeout(() => { log.warn('boot', what + ' timed out'); res('timeout'); }, ms))]);
+    try { await within(r.compileAsync(this.scene, this.camera), 6000, 'compileAsync'); } catch (e) { log.warn('boot', 'compileAsync failed: ' + e); }
     const views = [[0, 40, 20, 0], [30, 30, -255, 2.4], [-250, 20, -15, 1.7], [270, 25, -170, 0]];
     for (const [x, y, z, yaw] of views) {
       this.camera.position.set(x, y, z); this.camera.rotation.set(0, yaw, 0); this.camera.updateMatrixWorld();
       this.world.update(0.016, this.t || 0, { decay: 0, day: 1, night: 0, storm: 0, lampsOn: 1, flicker: 0 });
       this.scene.traverse((o) => { if (o.userData.wc && o.count === 0) o.count = 1; });
       this.post.render(0.016);
-      await new Promise((res) => requestAnimationFrame(res));
+      await within(new Promise((res) => requestAnimationFrame(res)), 1000, 'warm-up frame');
     }
     for (const o of hidden) o.visible = false;
     this.scene.traverse((o) => { if (o.userData.wc) { delete o.userData.wc; } });
@@ -377,13 +379,22 @@ class Game {
       u.uTime.value = this.t;
       u.uDecay.value = set.decay;
       u.uNight.value = env.night;
-      u.uDream.value = Math.max(0, 1 - set.decay * 1.5) * (1 - env.night) * 0.35;
-      u.uExposure.value = (0.82 + env.night * 0.9) * (1 - set.decay * 0.1);
-      u.uSat.value = 1.14 - set.decay * 0.2;
-      u.uContrast.value = 1.04 + set.decay * 0.08;
-      u.uWarm.value = env.golden * 0.6;
-      u.uVignette.value = 0.25 + env.night * 0.25 + set.decay * 0.2;
-      u.uGrain.value = 0.02 + env.night * 0.03 + set.decay * 0.02;
+      const clear = Math.max(0, 1 - set.decay * 1.6) * (1 - env.night);   // how "perfect" the moment is
+      u.uDream.value = clear * 0.4;
+      u.uExposure.value = (0.88 + clear * 0.04 + env.night * 0.85) * (1 - set.decay * 0.1);
+      u.uSat.value = 1.12 + clear * 0.12 - set.decay * 0.25;
+      u.uVibrance.value = 0.4 * clear;
+      u.uContrast.value = 1.05 + set.decay * 0.08;
+      u.uWarm.value = env.golden * 0.6 + clear * 0.22;
+      u.uVignette.value = 0.06 + env.night * 0.3 + set.decay * 0.25;
+      u.uGrain.value = env.night * 0.03 + set.decay * 0.035;
+      u.uCA.value = 0.0008 + set.decay * 0.0015;
+      // sun on screen for the starburst / lens flare
+      const sp = this._sunP || (this._sunP = new THREE.Vector3());
+      sp.copy(env.sun).multiplyScalar(1000).add(this.camera.position).project(this.camera);
+      const inView = sp.z < 1 ? smooth(1.25, 1.0, Math.max(Math.abs(sp.x), Math.abs(sp.y))) : 0;
+      u.uSunUV.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5);
+      u.uSunOn.value = inView * smooth(0.0, 0.12, env.sun.y) * (1 - env.storm) * Math.max(0, 1 - set.decay * 1.2) * (1 - set.cover * 0.5);
       u.uFear.value = this.fear;
       u.uGlitch.value = Math.max(this.glitch, set.decay > 0.5 ? (Math.sin(this.t * 0.37) > 0.995 ? 0.4 : 0) : 0);
       u.uHurt.value = this.hurt;

@@ -156,6 +156,7 @@ export class Terrain {
           float mudW = clamp(uDecay * 1.4 - 0.25, 0.0, 1.0) * smoothstep(0.5, 0.75, hFbm(vWPos.xz * 0.02 + 3.0)) * (1.0 - sp.r);
           vec2 p = vWPos.xz;
           Lay L = layAT(p, 1.0 / 3.2, 0.0);
+          L.c *= vec3(1.14, 1.3, 0.7);   // sunny lime lawn
           // grass variation: drier, yellower patches; decay drains it
           float dry = smoothstep(0.45, 0.8, hFbm(p * 0.012 + 11.0));
           L.c *= mix(vec3(1.0), vec3(1.12, 1.02, 0.72), dry * 0.55);

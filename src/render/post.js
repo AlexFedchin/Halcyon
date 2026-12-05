@@ -28,6 +28,9 @@ const GradeShader = {
     uNight: { value: 0 },
     uUnderwater: { value: 0 },
     uHurt: { value: 0 },
+    uSunUV: { value: new THREE.Vector2(0.5, 0.5) },
+    uSunOn: { value: 0 },
+    uVibrance: { value: 0.3 },
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -37,7 +40,30 @@ const GradeShader = {
     uniform float uSat; uniform float uContrast; uniform float uWarm; uniform float uVignette;
     uniform float uGrain; uniform float uCA; uniform float uGlitch; uniform float uFear;
     uniform float uDecay; uniform float uDream; uniform float uFade; uniform float uNight;
-    uniform float uUnderwater; uniform float uHurt;
+    uniform float uUnderwater; uniform float uHurt; uniform vec2 uSunUV; uniform float uSunOn; uniform float uVibrance;
+    // sun starburst, halo and lens ghosts (Vista-era lens flare); visibility from the scene itself
+    vec3 sunFlare(vec2 uv, float vis) {
+      vec2 asp = vec2(uRes.x / uRes.y, 1.0);
+      vec2 d = (uv - uSunUV) * asp;
+      float r = length(d);
+      float a = atan(d.y, d.x);
+      float rays = pow(max(0.0, cos(a * 4.0 + 0.3)), 90.0) * 1.0 + pow(max(0.0, cos(a * 6.0 + 1.1)), 160.0) * 0.6 + pow(max(0.0, cos(a * 18.0 + 0.7)), 40.0) * 0.12;
+      vec3 c = vec3(1.0, 0.97, 0.9) * (rays * exp(-r * 4.5) * 1.6 + exp(-r * 16.0) * 1.6 + exp(-r * 3.5) * 0.25);
+      // ghosts along the line through the centre
+      vec2 axis = (vec2(0.5) - uSunUV);
+      for (int k = 0; k < 5; k++) {
+        float t = float(k) * 0.42 + 0.35;
+        vec2 gp = uSunUV + axis * t * 1.4;
+        float gr = (0.012 + float(k) * 0.011);
+        float g = smoothstep(gr, gr * 0.55, length((uv - gp) * asp));
+        vec3 tint = k == 0 ? vec3(0.5, 0.8, 1.0) : k == 1 ? vec3(0.6, 1.0, 0.7) : k == 2 ? vec3(0.8, 0.6, 1.0) : k == 3 ? vec3(1.0, 0.85, 0.5) : vec3(0.5, 0.9, 1.0);
+        c += tint * g * 0.18;
+      }
+      // a soft ring
+      float ring = exp(-pow((r - 0.28) * 30.0, 2.0)) * 0.05;
+      c += vec3(0.6, 0.85, 1.0) * ring;
+      return c * vis;
+    }
     varying vec2 vUv;
 
     float hash(vec2 p) { p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
@@ -86,12 +112,28 @@ const GradeShader = {
       }
 
       col *= uExposure;
+      if (uSunOn > 0.001) {
+        // occlusion: is the sun's own pixel (and a few around it) still the bright sky?
+        vec2 o = vec2(4.0) / uRes;
+        float lum = 0.0;
+        for (int k = 0; k < 5; k++) {
+          vec2 off = k == 0 ? vec2(0.0) : k == 1 ? vec2(o.x, 0.0) : k == 2 ? vec2(-o.x, 0.0) : k == 3 ? vec2(0.0, o.y) : vec2(0.0, -o.y);
+          lum += dot(texture2D(tDiffuse, clamp(uSunUV + off, 0.001, 0.999)).rgb, vec3(0.3, 0.5, 0.2));
+        }
+        float vis = smoothstep(2.5, 6.0, lum / 5.0) * uSunOn;
+        col += sunFlare(uv, vis);
+      }
       col = aces(col);
 
       // grade
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       float sat = uSat * (1.0 - uDecay * 0.55) * (1.0 - uFear * 0.25);
       col = mix(vec3(l), col, sat);
+      {
+        float mx = max(col.r, max(col.g, col.b)), mn = min(col.r, min(col.g, col.b));
+        float v = uVibrance * (1.0 - (mx - mn));
+        col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 1.0 + v);
+      }
       col = (col - 0.5) * uContrast + 0.5;
       col *= mix(vec3(1.0), vec3(1.06, 1.0, 0.9), uWarm);
       // late days: sickly green-grey shadows
