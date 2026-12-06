@@ -68,15 +68,28 @@ function splitByX(v, cuts) {
 
 export async function loadFloraKinds() {
   const [palms, coconut, tropical, trees, dead, bush, fern, foliage, rocks, lily, cliff] = await Promise.all(
-    ['palms', 'coconut', 'tropical', 'trees', 'deadoaks', 'grassbush', 'fern', 'foliage', 'rocks', 'lily', 'cliff'].map(loadGLB));
+    ['palms', 'coconut', 'tropical', 'trees', 'deadoaks', null, 'fern', 'foliage', 'rocks', 'lily', 'cliff'].map((n) => (n ? loadGLB(n) : null)));
   const K = {};
   K.palm = extractVariants(palms, { exclude: ['Lit_0'], minSize: 0.5 }).filter((v) => v.height > 8);
+  // the pack's curved palms come out with their crown over the trunk's foot, not its top (a bare
+  // trunk beside a floating crown): keep only palms whose crown sits on the trunk top
+  K.palm = K.palm.filter((v) => {
+    const trunk = v.parts.find((p) => /trunk/i.test(p.material.name)), leaf = v.parts.find((p) => /leaf/i.test(p.material.name));
+    if (!trunk || !leaf) return false;
+    const a = trunk.geometry.attributes.position;
+    let top = -1e9, tx = 0, tz = 0, n = 0;
+    for (let i = 0; i < a.count; i++) top = Math.max(top, a.getY(i));
+    for (let i = 0; i < a.count; i++) if (a.getY(i) > top - 0.6) { tx += a.getX(i); tz += a.getZ(i); n++; }
+    leaf.geometry.computeBoundingBox();
+    const c = leaf.geometry.boundingBox.getCenter(new THREE.Vector3());
+    return Math.hypot(c.x - tx / n, c.z - tz / n) < 1.2 && leaf.geometry.boundingBox.min.y > top * 0.5;
+  });
   K.palm.forEach((v) => scaleVariant(v, 9 + v.height * 0.12));
   K.coconut = extractVariants(coconut, { whole: true }).map((v) => scaleVariant(v, 7.5));
   const trop = extractVariants(tropical);
   K.tpalm = trop.filter((v) => /Palm/.test(v.name));
   K.banana = trop.filter((v) => /Banana/.test(v.name));
-  K.tfern = trop.filter((v) => /Fern/.test(v.name));
+  K.tfern = [];   // the pack's tropical ferns render near-black ("very bad"): not used
   K.tmonstera = trop.filter((v) => /Monstera/.test(v.name));
   const tv = extractVariants(trees);
   K.treeL = tv.filter((v) => /Large/.test(v.name)).map((v) => scaleVariant(v, 15 + Math.random() * 3));
@@ -84,12 +97,15 @@ export async function loadFloraKinds() {
   K.treeB = tv.filter((v) => /Bush/.test(v.name)).map((v) => scaleVariant(v, 3.2));
   const dv = extractVariants(dead, { whole: true });
   K.dead = (dv.length ? splitByX(dv[0], [10, 30]) : []).map((v) => scaleVariant(v, 11 + Math.random() * 3));
-  K.bush = extractVariants(bush).map((v) => scaleVariant(v, 0.5 + v.height / 145 * 0.9));
+  // the grass-bush pack (black spiky tufts, visible cards on sand) and the foliage pack's "grass"
+  // (big glossy clover leaves) looked bad in the meadows: not used; the GPU grass covers the ground
+  K.bush = [];
+  void bush;
   K.fern = extractVariants(fern).map((v) => scaleVariant(v, 0.75));
   const fol = extractVariants(foliage);
   K.gfern = fol.filter((v) => /Fern/.test(v.name)).map((v) => scaleVariant(v, 0.9));
   K.dbush = fol.filter((v) => /DeadBush/.test(v.name)).map((v) => scaleVariant(v, 0.9 + v.height / 130 * 0.5));
-  K.ggrass = fol.filter((v) => /Grass/.test(v.name)).map((v) => scaleVariant(v, 0.55));
+  K.ggrass = [];
   K.rock = extractVariants(rocks);
   K.lily = extractVariants(lily, { whole: true }).map((v) => scaleVariant(v, 1.15));
   K.cliff = extractVariants(cliff, { pick: (n) => n.isMesh && n.name === 'Object_5' });
@@ -108,7 +124,7 @@ export async function loadFloraKinds() {
   const tris = (v) => v.parts.reduce((a, p) => a + (p.geometry.index ? p.geometry.index.count : p.geometry.attributes.position.count) / 3, 0);
   for (const k of ['treeL', 'treeM', 'treeB']) K[k] = K[k].filter((v) => tris(v) < 21000);
   if (!K.treeL.length) K.treeL = K.treeM;
-  K.palm = K.palm.slice(0, 6); K.tfern = K.tfern.slice(0, 3);
+  K.palm = K.palm.slice(0, 6);
   await makeLods(K);
   return K;
 }
@@ -153,7 +169,7 @@ export class Flora {
     this.nz = makeNoise(99);
   }
 
-  okSpot(x, z, { minH = 0.8, maxSlope = 0.55, path = 4, built = true } = {}) {
+  okSpot(x, z, { minH = 0.8, maxSlope = 0.55, path = 4, built = true, noSand = false } = {}) {
     const t = this.t;
     const y = t.height(x, z);
     if (y < minH) return null;
@@ -162,6 +178,7 @@ export class Flora {
     const s = t.splat(x, z);
     if (s.path > 0.05) return null;
     if (built && s.built > 0.5) return null;
+    if (noSand && s.sand > 0.3) return null;   // grass tufts and bushes don't grow on the beach
     if (Math.abs(x) > WORLD.size / 2 - 20 || Math.abs(z) > WORLD.size / 2 - 20) return null;
     for (const e of this.ex) if ((x - e.x) ** 2 + (z - e.z) ** 2 < e.r * e.r) return null;
     if (path > 0) for (const p of PATHS) { if (polyDist(x, z, p.pts).d < p.w / 2 + path) return null; }
@@ -177,14 +194,14 @@ export class Flora {
     return v;
   }
 
-  scatterZone({ cx, cz, r, n, kinds, minH, maxSlope, scale = [0.8, 1.2], collide = 0, path = 4, density = null, stage = 0, built = true }) {
+  scatterZone({ cx, cz, r, n, kinds, minH, maxSlope, scale = [0.8, 1.2], collide = 0, path = 4, density = null, stage = 0, built = true, noSand = false }) {
     let placed = 0, tries = 0;
     while (placed < n && tries < n * 30) {
       tries++;
       const a = this.r() * Math.PI * 2, d = Math.sqrt(this.r()) * r;
       const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
       if (density && this.r() > density(x, z)) continue;
-      const y = this.okSpot(x, z, { minH, maxSlope, path, built });
+      const y = this.okSpot(x, z, { minH, maxSlope, path, built, noSand });
       if (y === null) continue;
       const s = scale[0] + this.r() * (scale[1] - scale[0]);
       const kind = typeof kinds === 'function' ? kinds(x, z) : kinds;
@@ -208,18 +225,18 @@ export class Flora {
     this.scatterZone({ cx: P.summit.x, cz: P.summit.z, r: 190, n: 110, kinds: K.rock, minH: 5, maxSlope: 1, scale: [1, 4.5], collide: 0.9, path: 2 });
     // ── meadow: open, a few lone trees, tall grass clumps ──
     this.scatterZone({ cx: P.meadow.x, cz: P.meadow.z, r: 220, n: 22, kinds: pick(K.treeL, K.treeM), minH: 2, scale: [0.9, 1.3], collide: 0.5, stage: 1 });
-    this.scatterZone({ cx: P.meadow.x, cz: P.meadow.z, r: 230, n: 700, kinds: pick(K.bush, K.ggrass), minH: 1.5, scale: [0.7, 1.4], path: 1, density: (x, z) => smooth(0.0, 0.5, nz.fbm(x / 40, z / 40, 3) + 0.2) });
+    this.scatterZone({ cx: P.meadow.x, cz: P.meadow.z, r: 230, n: 700, kinds: pick(K.bush, K.ggrass), minH: 1.5, scale: [0.7, 1.4], path: 1, noSand: true, density: (x, z) => smooth(0.0, 0.5, nz.fbm(x / 40, z / 40, 3) + 0.2) });
     this.scatterZone({ cx: P.meadow.x, cz: P.meadow.z, r: 220, n: 14, kinds: K.rock, minH: 2, scale: [0.6, 1.8], collide: 0.7 });
     // ── skywalk gardens: palms and trees between the towers ──
     this.scatterZone({ cx: P.skywalk.x, cz: P.skywalk.z, r: 110, n: 46, kinds: pick(K.palm, K.treeM), minH: 10, scale: [0.85, 1.1], collide: 0.4, built: true, stage: 1 });
-    this.scatterZone({ cx: P.skywalk.x, cz: P.skywalk.z, r: 110, n: 140, kinds: pick(K.banana, K.tfern, K.bush), minH: 10, scale: [0.8, 1.3], path: 1.5 });
+    this.scatterZone({ cx: P.skywalk.x, cz: P.skywalk.z, r: 110, n: 140, kinds: pick(K.banana, K.bush), minH: 10, scale: [0.8, 1.3], path: 1.5, noSand: true });
     // ── highlands ──
     this.scatterZone({ cx: P.highlands.x, cz: P.highlands.z, r: 110, n: 46, kinds: pick(K.treeM, K.treeL, K.treeB), minH: 25, scale: [0.85, 1.2], collide: 0.45, stage: 1 });
     this.scatterZone({ cx: P.highlands.x, cz: P.highlands.z, r: 120, n: 40, kinds: K.rock, minH: 20, maxSlope: 1, scale: [0.8, 3], collide: 0.8 });
-    this.scatterZone({ cx: P.highlands.x, cz: P.highlands.z, r: 110, n: 180, kinds: pick(K.fern, K.gfern, K.bush), minH: 25, scale: [0.8, 1.4], path: 1.5 });
+    this.scatterZone({ cx: P.highlands.x, cz: P.highlands.z, r: 110, n: 180, kinds: pick(K.fern, K.gfern, K.bush), minH: 25, scale: [0.8, 1.4], path: 1.5, noSand: true });
     // ── lagoon shore and beaches: palms ──
     this.scatterZone({ cx: P.lagoon.x, cz: P.lagoon.z, r: 190, n: 110, kinds: pick(K.palm, K.coconut, K.tpalm), minH: 1.2, maxSlope: 0.5, scale: [0.8, 1.2], collide: 0.3, density: (x, z) => { const y = this.t.height(x, z); return y < 9 ? 1 : 0.1; } });
-    this.scatterZone({ cx: P.lagoon.x, cz: P.lagoon.z, r: 190, n: 120, kinds: pick(K.banana, K.tfern, K.tmonstera), minH: 2, scale: [0.8, 1.3], path: 1.5 });
+    this.scatterZone({ cx: P.lagoon.x, cz: P.lagoon.z, r: 190, n: 120, kinds: pick(K.banana, K.tmonstera), minH: 2, scale: [0.8, 1.3], path: 1.5 });
     // ── coastline all around: palms on the sand ──
     for (let i = 0; i < 600 && this.coast < 170; i++) {
       const a = this.r() * Math.PI * 2, d = 380 + this.r() * 220;
@@ -247,10 +264,10 @@ export class Flora {
     // ── everywhere else: light sprinkling of trees, bushes, flowers ──
     this.scatterZone({ cx: 0, cz: 0, r: 520, n: 160, kinds: pick(K.treeM, K.treeL, K.palm), minH: 3, scale: [0.8, 1.2], collide: 0.45, stage: 1,
       density: (x, z) => smooth(0.1, 0.55, nz.fbm(x / 120 + 5, z / 120, 3) + 0.15) });
-    this.scatterZone({ cx: 0, cz: 0, r: 540, n: 900, kinds: pick(K.bush, K.ggrass, K.fern), minH: 1.5, scale: [0.7, 1.3], path: 1 });
+    this.scatterZone({ cx: 0, cz: 0, r: 540, n: 900, kinds: pick(K.bush, K.ggrass, K.fern), minH: 1.5, scale: [0.7, 1.3], path: 1, noSand: true });
     this.scatterZone({ cx: 0, cz: 0, r: 560, n: 90, kinds: K.rock, minH: 0.5, maxSlope: 1, scale: [0.5, 2.5], collide: 0.7, path: 2 });
     // dead bushes appear late (stage 2)
-    this.scatterZone({ cx: 0, cz: 0, r: 520, n: 260, kinds: K.dbush, minH: 1.5, scale: [0.8, 1.4], stage: 2, path: 1 });
+    this.scatterZone({ cx: 0, cz: 0, r: 520, n: 260, kinds: K.dbush, minH: 1.5, scale: [0.8, 1.4], stage: 2, path: 1, noSand: true });
 
     // ── spots requested by structures ──
     for (const s of structs.treeSpots) {
@@ -267,7 +284,7 @@ export class Flora {
         if (rr > 7 && rr < 11.5) continue; // keep the ramp clear
         const y = this.t.height(x, z);
         const r = this.r();
-        this.put(r < 0.2 ? K.tpalm : r < 0.45 ? K.banana : r < 0.7 ? K.tmonstera : K.tfern, x, y - 0.05, z, 0.9 + this.r() * 0.5, { collide: r < 0.2 ? 0.25 : 0 });
+        this.put(r < 0.2 ? K.tpalm : r < 0.45 ? K.banana : r < 0.7 ? K.tmonstera : K.gfern, x, y - 0.05, z, 0.9 + this.r() * 0.5, { collide: r < 0.2 ? 0.25 : 0 });
       }
     }
     // water lilies in the pools that ask for them

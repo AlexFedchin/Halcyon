@@ -588,7 +588,7 @@ export class Interiors {
       g.position.set(tx, y + 0.5 + (h - 1.1) / 2, tz); g.userData.noAO = true; g.renderOrder = 3;
       this.add(g);
       this.ctx.collision.addCylinder(tx, y, tz, 0.95, h, 16);
-      this.ctx.flora?.put(this.ctx.flora.K.tfern, tx, y + 0.5, tz, 0.9);
+      this.ctx.flora?.put(this.ctx.flora.K.gfern, tx, y + 0.5, tz, 0.9);
       this.ctx.flora?.put(this.ctx.flora.K.banana, tx, y + 0.5, tz, 0.6);
     }
     // green glass pods and white ball chairs around the room
