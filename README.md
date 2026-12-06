@@ -116,7 +116,7 @@ All assets are committed, so nothing below is needed to play. To rebuild them:
 SKETCHFAB_TOKEN=... python scripts/assets/fetch_models.py   # Sketchfab models (CC BY), listed in models.json
 node scripts/assets/optimize_models.mjs                     # -> app/models/*.glb + CREDITS-models.md
 python scripts/assets/build_textures.py                     # ambientCG (CC0)    -> app/textures/
-python scripts/assets/build_audio.py                        # Freesound (CC0) + incompetech -> app/audio/ + CREDITS-audio.md
+python scripts/assets/build_audio.py                        # Freesound (CC0) + ../Music (Pixabay) + incompetech -> app/audio/ + CREDITS-audio.md
 ```
 
 ## Testing

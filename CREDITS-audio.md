@@ -65,17 +65,18 @@ All sound effects are CC0 (public domain) recordings from [Freesound](https://fr
 
 ## Music
 
+Music by [9JackJack8](https://pixabay.com/users/9jackjack8-44663645/) from [Pixabay](https://pixabay.com/music/) (Pixabay Content License):
+
+- "Glass Horizon Frutiger Aero Dreamy Chill" - 9JackJack8 (`m_menu`)
+- "Water Gloss Frutiger Aero" - 9JackJack8 (`m_day1`)
+- "Aqua Frutiger Aero Chillwave" - 9JackJack8 (`m_day2`)
+- "Green Horizon Frutiger Aero Dreamy" - 9JackJack8 (`m_day3`)
+- "Dreamy Glass Aerowave" - 9JackJack8 (`m_day4`)
+- "White Space Aerowave Ambient Nostalgic" - 9JackJack8 (`m_day5`)
+- "Aquatic Ambience Frutiger Aero Chill" - 9JackJack8 (`m_night1, m_night3`)
+- "Drift Away Ambient Texture" - 9JackJack8 (`m_night2, m_night4`)
+- "Dreamwave" - 9JackJack8 (`m_end`)
+
 Music by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/).
 
-- "Dreamer" - Kevin MacLeod (incompetech.com) (`m_menu`)
-- "Somewhere Sunny" - Kevin MacLeod (incompetech.com) (`m_day1`)
-- "Dewdrop Fantasy" - Kevin MacLeod (incompetech.com) (`m_day2`)
-- "Floating Cities" - Kevin MacLeod (incompetech.com) (`m_day3`)
-- "Peaceful Desolation" - Kevin MacLeod (incompetech.com) (`m_day4`)
-- "Echoes of Time" - Kevin MacLeod (incompetech.com) (`m_day5`)
-- "Meditation Impromptu 01" - Kevin MacLeod (incompetech.com) (`m_night1`)
-- "Comfortable Mystery 4" - Kevin MacLeod (incompetech.com) (`m_night2`)
-- "Ossuary 6 - Air" - Kevin MacLeod (incompetech.com) (`m_night3`)
-- "Long Note Four" - Kevin MacLeod (incompetech.com) (`m_night4`)
 - "Unseen Horrors" - Kevin MacLeod (incompetech.com) (`m_chase`)
-- "Wallpaper" - Kevin MacLeod (incompetech.com) (`m_end`)

@@ -6,7 +6,8 @@ Turns stock recordings into the game's audio (app/audio/**.ogg) and writes CREDI
 Sources
   * Freesound.org: CC0 recordings (HQ previews), fetched by sound id. The licence is checked
     on the sound's page and anything that is not CC0 is refused.
-  * incompetech.com: music by Kevin MacLeod, CC BY 4.0 (credited).
+  * ../Music: Frutiger Aero music by 9JackJack8 from Pixabay (credited), downloaded by hand.
+  * incompetech.com: music by Kevin MacLeod, CC BY 4.0 (credited; only the chase).
 
 Processing
   * steps   - a walking recording is cut into single footsteps by onset detection
@@ -108,21 +109,33 @@ SHOTS = {
     'impact':        (415278, 0, 6, -2),
 }
 
+# Music: Frutiger Aero tracks by 9JackJack8 from Pixabay (Pixabay Content License, credited),
+# downloaded by hand into the Music/ folder next to the repo (../Music). The chase keeps
+# Kevin MacLeod's "Unseen Horrors" (incompetech, CC BY 4.0): nothing in the folder is a chase.
+MUSIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'Music')
+PIXABAY_ARTIST = ('9JackJack8', 'https://pixabay.com/users/9jackjack8-44663645/')
 MUSIC = {
-    # name: (incompetech title, target dBFS RMS)
-    'm_menu':      ('Dreamer', -20),
-    'm_day1':      ('Somewhere Sunny', -20),
-    'm_day2':      ('Dewdrop Fantasy', -20),
-    'm_day3':      ('Floating Cities', -20),
-    'm_day4':      ('Peaceful Desolation', -21),
-    'm_day5':      ('Echoes of Time', -21),
-    'm_night1':    ('Meditation Impromptu 01', -22),
-    'm_night2':    ('Comfortable Mystery 4', -22),
-    'm_night3':    ('Ossuary 6 - Air', -22),
-    'm_night4':    ('Long Note Four', -22),
-    'm_chase':     ('Unseen Horrors', -19),
-    'm_end':       ('Wallpaper', -20),
+    # name: (local file in ../Music, or ('km', incompetech title), target dBFS RMS)
+    'm_menu':      ('9jackjack8-glass-horizon-frutiger-aero-dreamy-chill-644466.mp3', -20),
+    'm_day1':      ('9jackjack8-water-gloss-frutiger-aero-553723.mp3', -20),
+    'm_day2':      ('9jackjack8-aqua-frutiger-aero-chillwave-532669.mp3', -20),
+    'm_day3':      ('9jackjack8-green-horizon-frutiger-aero-dreamy-630491.mp3', -20),
+    'm_day4':      ('9jackjack8-dreamy-glass-aerowave-556871.mp3', -21),
+    'm_day5':      ('9jackjack8-white-space-aerowave-ambient-nostalgic-600046.mp3', -21),
+    'm_night1':    ('9jackjack8-aquatic-ambience-frutiger-aero-chill-519609.mp3', -22),
+    'm_night2':    ('9jackjack8-drift-away-ambient-texture-619612.mp3', -22),
+    'm_night3':    ('9jackjack8-aquatic-ambience-frutiger-aero-chill-519609.mp3', -23),
+    'm_night4':    ('9jackjack8-drift-away-ambient-texture-619612.mp3', -23),
+    'm_chase':     (('km', 'Unseen Horrors'), -19),
+    'm_end':       ('9jackjack8-dreamwave-568690.mp3', -20),
 }
+
+
+def music_title(src):
+    """'9jackjack8-water-gloss-frutiger-aero-553723.mp3' -> 'Water Gloss Frutiger Aero'."""
+    base = re.sub(r'^9jackjack8-|-\d+\.mp3$', '', src)
+    return ' '.join(w.capitalize() for w in base.split('-'))
+
 
 # ── sources ──────────────────────────────────────────────────────────────────
 
@@ -314,10 +327,11 @@ def build_shot(name, sid, start, length, peak):
     print(f'shot {name}: {len(seg) / SR:.2f} s')
 
 
-def build_music(name, title, target):
-    x = read(km(title), 2)
+def build_music(name, src, target):
+    path = km(src[1]) if isinstance(src, tuple) else os.path.join(MUSIC_DIR, src)
+    x = read(path, 2)
     write(fade(to_rms(x, target), 0.05, 1.5), name, 4)
-    print(f'music {name}: {title} {len(x) / SR:.0f} s')
+    print(f'music {name}: {src} {len(x) / SR:.0f} s')
 
 
 def credits():
@@ -336,9 +350,18 @@ def credits():
         if sid in m:
             e = m[sid]
             lines.append(f'- "{e["title"]}" by {e["user"]} - {e["url"]} - CC0 (`{", ".join(names)}`)')
-    lines += ['', '## Music', '', 'Music by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/).', '']
-    for n, (t, _) in MUSIC.items():
-        lines.append(f'- "{t}" - Kevin MacLeod (incompetech.com) (`{n}`)')
+    lines += ['', '## Music', '', f'Music by [{PIXABAY_ARTIST[0]}]({PIXABAY_ARTIST[1]}) from [Pixabay](https://pixabay.com/music/) (Pixabay Content License):', '']
+    tracks = {}
+    for n, (src, _) in MUSIC.items():
+        if not isinstance(src, tuple):
+            tracks.setdefault(src, []).append(n)
+    for src, names in tracks.items():
+        lines.append(f'- "{music_title(src)}" - {PIXABAY_ARTIST[0]} (`{", ".join(names)}`)')
+    km_tracks = [(src[1], n) for n, (src, _) in MUSIC.items() if isinstance(src, tuple)]
+    if km_tracks:
+        lines += ['', 'Music by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/).', '']
+        for t, n in km_tracks:
+            lines.append(f'- "{t}" - Kevin MacLeod (incompetech.com) (`{n}`)')
     open(os.path.join(ROOT, 'CREDITS-audio.md'), 'w', encoding='utf8').write('\n'.join(lines) + '\n')
 
 
