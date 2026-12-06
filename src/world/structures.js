@@ -481,7 +481,10 @@ function spire(B, out) {
   const arcPts = (rr, from, to) => { const p = []; for (let i = 0; i <= 16; i++) { const a = from + (to - from) * i / 16; p.push([x + Math.cos(a) * rr, top, z + Math.sin(a) * rr]); } return p; };
   B.railing(arcPts(6.15, a0 - open, a0), 0, M);          // inner edge (it doubles as the ramp's inner rail at the top)
   B.railing(arcPts(9.45, a0 - open, a0 - 0.4), 0, M);    // outer edge, until the ramp's own rail reaches the floor
-  out.spireTop = { x, z, y: top };
+  // the beacon stands on the platform's glass ring, opposite the ramp's arrival (it was at the
+  // centre, inside the needle's wall, where nobody could reach it)
+  const ba = a0 + Math.PI;
+  out.spireTop = { x, z, y: top, bx: x + Math.cos(ba) * 7.8, bz: z + Math.sin(ba) * 7.8 };
   // waymarker lamps up the ramp
   for (let i = 0; i < 10; i++) {
     const t = i / 10;

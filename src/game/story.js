@@ -87,7 +87,8 @@ export class Story {
       if (b.y === 'dome') by = world.structs.domeTopY;
       if (b.y === 'spire') by = world.structs.spireTop.y;
       else if (b.y !== 'dome') { const s = world.collision.groundAt(b.x, b.z, Math.max(by, 0) + 10, by - 1); if (s !== null && (s < by + 3 || (by < 0 && s < 4))) by = Math.max(by, s); }
-      this.beacons.push(this.makeBeacon(b.x, by, b.z, di + 1, b.label));
+      const st = b.y === 'spire' ? world.structs.spireTop : null;
+      this.beacons.push(this.makeBeacon(st ? st.bx : b.x, by, st ? st.bz : b.z, di + 1, b.label));
     });
     // notes
     const paperM = register(new THREE.MeshStandardMaterial({ color: 0xf6fbff, roughness: 0.7, emissive: 0x9fdfff, emissiveIntensity: 0.25 }));
@@ -159,7 +160,7 @@ export class Story {
     const left = this.orbsLeft();
     const night = this.phase === 'night' || this.phase === 'dusk';
     if (!this.beaconDone && left > 0) return { text: `Gather the light orbs`, sub: `${4 - left} / 4${night ? ' · night has fallen' : ''}`, target: this.nearestOrb() };
-    if (!this.beaconDone) { const b = this.beacons[this.day - 1]; return { text: `Wake the ${b.label}`, sub: this.day === 5 ? 'climb the Spire' : '', target: b.pos }; }
+    if (!this.beaconDone) { const b = this.beacons[this.day - 1]; return { text: `Wake ${the(b.label)}`, sub: this.day === 5 ? 'climb the Spire' : '', target: b.pos }; }
     if (this.day === 5) return { text: '', sub: '', target: null };
     return { text: 'Return to the lodge and rest', sub: night ? 'stay on the lit paths' : '', target: new THREE.Vector3(PLACES.lodge.x - 4.2, PLACES.lodge.h + 1, PLACES.lodge.z - 1.6) };
   }
@@ -220,7 +221,7 @@ export class Story {
     const left = this.orbsLeft();
     this.g.audio.play('chimes', { vol: 0.7 });
     this.g.audio.play('blip', { vol: 0.35, rate: 1 + (4 - left) * 0.08 });
-    this.g.ui.toast(left ? `Light orb  ·  ${4 - left} / 4` : `All four orbs. The ${this.beacons[this.day - 1].label} is waiting.`);
+    this.g.ui.toast(left ? `Light orb  ·  ${4 - left} / 4` : `All four orbs. ${cap(the(this.beacons[this.day - 1].label))} is waiting.`);
     this.g.ui.flash(0.12);
     log.event('orb', { key: o.key, left });
     this.g.save();
@@ -232,7 +233,7 @@ export class Story {
     const near = (v, r) => Math.hypot(v.x - p.x, v.z - p.z) < r && Math.abs(v.y - (p.y + 1)) < 3;
     const b = this.beacons[this.day - 1];
     if (!this.beaconDone && near(b.pos, 3.2)) {
-      if (this.orbsLeft() === 0) return { text: `Wake the ${b.label}`, act: () => this.activateBeacon() };
+      if (this.orbsLeft() === 0) return { text: `Wake ${the(b.label)}`, act: () => this.activateBeacon() };
       return { text: `The beacon is dark  ·  ${this.orbsLeft()} orbs remain`, act: null };
     }
     const bed = this.g.world.structs.interact.find((i) => i.kind === 'bed');
@@ -263,7 +264,7 @@ export class Story {
     this.g.ui.flash(0.8);
     log.event('beacon', { day: this.day });
     if (this.day === 5) { this.g.ending(); return; }
-    this.g.ui.toast(`The ${b.label} is awake. The day is ending.`);
+    this.g.ui.toast(`${cap(the(b.label))} is awake. The day is ending.`);
     if (this.hour < 19.2) this.timeLapse = { from: this.hour, to: 19.6, t: 0, dur: 9 };
     this.g.save();
   }
@@ -359,3 +360,7 @@ function makeBeam() {
   const iface = { get opacity() { return u.uOpacity.value; }, set opacity(v) { u.uOpacity.value = v; }, color: u.uColor.value };
   return { group, u: iface };
 }
+
+// "the Meadow Beacon", but "The Spire" (not "the The Spire")
+function the(label) { return /^the /i.test(label) ? label : 'the ' + label; }
+function cap(s) { return s[0].toUpperCase() + s.slice(1); }
