@@ -1,7 +1,7 @@
 // Halcyon's architecture. All procedural (with ambientCG PBR materials from palette.js), merged
 // per material by the Builder, and solid for the player via the collision BVH.
 import * as THREE from 'three';
-import { PLACES, MONORAIL } from './map.js';
+import { PLACES, MONORAIL, FALLS } from './map.js';
 import { Builder, angDiff, setChrome } from './builder.js';
 import { M } from './palette.js';
 import { register } from '../render/materials.js';
@@ -556,8 +556,8 @@ function highlands(B, out, terrain, ctx) {
   const topY = P.highlands.h;
   let bx = ex;
   while (bx < 160 && terrain.height(bx, zc) > 3) bx += 0.5;
-  const botY = Math.max(terrain.height(bx + 4, zc), 0.2);
-  out.waterfalls.push({ x: ex - 0.5, z: zc, top: topY + 0.4, bottom: botY, w: 9, out: Math.max(4, bx - ex) });
+  const botY = FALLS.surface;   // the falls land in their plunge pool (carved in terrainGen)
+  out.waterfalls.push({ x: ex - 0.5, z: zc, top: topY + 0.4, bottom: botY, w: 12, out: Math.max(4, Math.min(FALLS.x - ex - 1, bx - ex)) });
   out.sounds.push({ name: 'amb_waterfall', x: ex + 4, y: (topY + botY) / 2, z: zc, ref: 14, max: 160 });
   // a stream from a spring to the edge
   out.streams = [{ x0: ex - 34, x1: ex - 0.5, z: zc, y: topY - 0.25, w: 5 }];
@@ -569,12 +569,21 @@ function highlands(B, out, terrain, ctx) {
   out.pools = out.pools || [];
   out.pools.push({ x: sx + 1.5, y: sy + 0.56, z: sz + 0.5, w: 8, d: 4.5, infinity: true });
   B.railing([[sx + 7, sy + 0.5, sz - 4.5], [sx + 7, sy + 0.5, sz + 4.5]], 0, M);
-  B.railing([[ex - 1, topY, zc - 30], [ex - 1, topY, zc + 22]], 0, M, { skip: (i) => false });
+  // the glass railing along the cliff edge: it follows the edge (a straight line hovered in the air
+  // where the edge bends back) and leaves a gap where the stream goes over
+  const edge = [];
+  for (let z = zc - 30; z <= zc + 22; z += 1.5) {
+    let x = ex + 6;
+    while (x > ex - 30 && terrain.height(x, z) < topY - 1.5) x -= 0.5;
+    edge.push([x - 1.2, terrain.height(x - 1.2, z), z]);
+  }
+  for (let i = 1; i < edge.length - 1; i++) edge[i][0] = (edge[i - 1][0] + edge[i][0] * 2 + edge[i + 1][0]) / 4;
+  B.railing(edge, 0, M, { skip: (i, p) => Math.abs(p[2] - zc) < 4.5 || Math.abs(p[1] - topY) > 2 });
   for (const dz of [-2.5, 0, 2.5]) out.plantSpots.push({ kind: 'deckchair', x: sx - 4.5, z: sz + dz, y: sy + 0.5, ry: Math.PI / 2 });
   out.lamps.push({ x: sx - 6, y: sy + 2.5, z: sz - 4, kind: 'spa', color: 0xbff4ff });
   out.cliff = { ex, zc, topY, botY };
   // the pool at the foot of the falls
-  out.pools.push({ x: ex + 6, y: botY + 0.35, z: zc, r: 9, natural: true });
+  out.pools.push({ x: FALLS.x, y: FALLS.surface, z: FALLS.z, r: FALLS.r + 1.5, natural: true, falls: true });
   void ctx;
 }
 

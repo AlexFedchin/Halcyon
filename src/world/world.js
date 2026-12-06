@@ -18,7 +18,7 @@ import { Bubbles } from './bubbles.js';
 import { Fauna } from './fauna.js';
 import { Sky } from '../render/sky.js';
 import { attachCSM, shared, registerTree } from '../render/materials.js';
-import { PLACES, WORLD, DAYS } from './map.js';
+import { PLACES, WORLD, DAYS, FALLS_STREAM } from './map.js';
 import { log } from '../core/log.js';
 import { clamp, smooth, lerp } from '../core/noise.js';
 
@@ -37,7 +37,8 @@ export class World {
 
     this.terrain = await step('Shaping the island', 0.08, () => new Terrain(getPads()));
     await step('Painting the ground', 0.14, async () => { this.terrain.makeTextures(); await this.terrain.loadLayers(1024); this.terrain.buildMaterial(); scene.add(this.terrain.buildMesh()); });
-    await step('Filling the sea', 0.24, () => { this.ocean = buildOcean(this.terrain); scene.add(this.ocean); this.creek = buildCreek(this.terrain); scene.add(this.creek); });
+    await step('Filling the sea', 0.24, () => { this.ocean = buildOcean(this.terrain); scene.add(this.ocean); this.creek = buildCreek(this.terrain); scene.add(this.creek);
+      this.fallsStream = buildCreek(this.terrain, FALLS_STREAM, { width: 2.6, lift: 0.55, name: 'fallsStream' }); scene.add(this.fallsStream); });
     await step('Polishing the glass', 0.3, () => buildPalette());
     this.structs = await step('Raising Halcyon', 0.38, () => buildStructures({ scene, collision: this.collision, terrain: this.terrain }));
     this.props = await step('Placing the furniture', 0.48, () => buildProps({ scene, terrain: this.terrain, collision: this.collision }, this.structs));
@@ -116,6 +117,7 @@ export class World {
 
   /** Environment for a clock hour (0..27) and the day's settings. */
   applyTime(hour, set, dt, t, env) {
+    t = t || 0;   // the first call during boot comes before the game clock exists (wind went NaN)
     const h = hour % 24;
     // sun path: rises ~6:00 in the east, sets ~19:30 in the west
     const dayT = (h - 6) / 13.5;

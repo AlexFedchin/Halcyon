@@ -34,6 +34,9 @@ export const PATHS = [
   { w: 4, pts: [[-60, 300], [-140, 305], [-215, 300], [-250, 296]] },                   // highlands -> amphitheatre
 ];
 
+// The highland falls drop into a plunge pool; a stream carries the water on to the lagoon.
+export const FALLS = { x: 103, z: 290, r: 7.5, surface: 2.3 };
+export const FALLS_STREAM = [[109, 291], [116, 294], [124, 292], [131, 295], [139, 294], [148, 296]];
 // A creek runs down the grove's ravine to the western sea.
 export const CREEK = [[-250, -210], [-275, -140], [-318, -80], [-330, 0], [-318, 70], [-340, 140], [-380, 190], [-440, 230], [-520, 260]];
 

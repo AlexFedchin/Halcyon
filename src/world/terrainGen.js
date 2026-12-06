@@ -1,5 +1,5 @@
 // Generates the island heightfield and its splat map from the layout in map.js.
-import { WORLD, PLACES, PATHS, CREEK } from './map.js';
+import { WORLD, PLACES, PATHS, CREEK, FALLS, FALLS_STREAM } from './map.js';
 import { makeNoise, smooth, clamp, lerp } from '../core/noise.js';
 
 const N = WORLD.res + 1;            // vertices per side
@@ -32,6 +32,7 @@ export function generateTerrain(pads = []) {
   const P = PLACES;
 
   const creekTotal = polyDist(CREEK[0][0], CREEK[0][1], CREEK).total;
+  const fallsTotal = polyDist(FALLS_STREAM[0][0], FALLS_STREAM[0][1], FALLS_STREAM).total;
 
   for (let j = 0; j < N; j++) {
     const z = -HALF + j * CELL;
@@ -104,6 +105,17 @@ export function generateTerrain(pads = []) {
           const steep = Math.pow(w, 0.6);
           y = lerp(y, Math.min(y, bed + (c.d > 5 ? (c.d - 5) * 0.15 : 0)), steep);
         }
+      }
+
+      // ── plunge pool under the highland falls, and its stream down to the lagoon ──
+      if (Math.abs(x - FALLS.x - 20) < 45 && Math.abs(z - FALLS.z) < 30) {
+        const dp = Math.hypot(x - FALLS.x, z - FALLS.z) + nz.n2(x / 9, z / 9) * 1.1;
+        const pw = smooth(FALLS.r + 3.5, FALLS.r - 1.5, dp);
+        y = lerp(y, Math.min(y, FALLS.surface - 2.2 + smooth(0, FALLS.r, dp) * 1.4), pw);
+        const c = polyDist(x, z, FALLS_STREAM);
+        const sw = smooth(5.5, 2.2, c.d + nz.n2(x / 7, z / 7) * 0.6);
+        const bed = lerp(FALLS.surface - 0.9, -1.6, Math.min(1, c.along / fallsTotal));
+        y = lerp(y, Math.min(y, bed + smooth(0.0, 3.0, c.d) * 0.5), sw);
       }
 
       h[j * N + i] = y;

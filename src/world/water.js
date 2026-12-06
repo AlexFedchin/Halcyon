@@ -140,10 +140,11 @@ export function buildOcean(terrain) {
 }
 
 /** A ribbon of water following the creek bed. */
-export function buildCreek(terrain) {
+/** A flowing stream along a polyline (the grove creek by default), down to the sea. */
+export function buildCreek(terrain, line = CREEK, { width = 4.2, lift = 0.45, name = 'creek' } = {}) {
   const pts = [];
-  for (let k = 0; k < CREEK.length - 1; k++) {
-    const [ax, az] = CREEK[k], [bx, bz] = CREEK[k + 1];
+  for (let k = 0; k < line.length - 1; k++) {
+    const [ax, az] = line[k], [bx, bz] = line[k + 1];
     const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 2);
     for (let s = 0; s < n; s++) pts.push(new THREE.Vector2(ax + (bx - ax) * s / n, az + (bz - az) * s / n));
   }
@@ -155,16 +156,18 @@ export function buildCreek(terrain) {
     const dir = new THREE.Vector2().subVectors(q, o).normalize();
     const nrm = new THREE.Vector2(-dir.y, dir.x);
     // water surface: a little above the bed, never flowing uphill
-    let y = terrain.height(p.x, p.y) + 0.45;
+    let y = terrain.height(p.x, p.y) + lift;
     y = Math.min(y, lastY);
     lastY = y;
-    if (y < WORLD.sea + 0.05) break;
-    const w = 4.2;
+    const atSea = y < WORLD.sea + 0.05;
+    if (atSea) y = WORLD.sea + 0.03;   // the last row meets the sea (or lagoon) surface, then stop
+    const w = width;
     pos.push(p.x + nrm.x * w, y, p.y + nrm.y * w, p.x - nrm.x * w, y, p.y - nrm.y * w);
     uv.push(0, along * 0.5, 1 * 4, along * 0.5);
     if (k > 0) along += p.distanceTo(o);
     const b = (pos.length / 3) - 2;
     if (b >= 2) idx.push(b - 2, b, b - 1, b - 1, b, b + 1);
+    if (atSea) break;
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -176,6 +179,6 @@ export function buildCreek(terrain) {
   m.userData.noAO = true;
   m.receiveShadow = true;
   m.renderOrder = 1;
-  m.name = 'creek';
+  m.name = name;
   return m;
 }

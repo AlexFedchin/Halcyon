@@ -100,49 +100,99 @@ export class FX {
   buildWaterfalls() {
     this.falls = [];
     for (const w of this.s.waterfalls || []) {
-      // a curved sheet: parabola from the lip outward and down
-      const segY = 40, segX = 10;
-      const geo = new THREE.PlaneGeometry(w.w, 1, segX, segY);
-      const p = geo.attributes.position;
       const H = w.top - w.bottom;
-      for (let i = 0; i < p.count; i++) {
-        const u = p.getX(i), v = 0.5 - p.getY(i); // v: 0 top .. 1 bottom
-        const drop = v * H;
-        const outX = Math.sqrt(Math.max(drop, 0) / H) * w.out * 0.9 + 0.3;
-        p.setXYZ(i, w.x + outX, w.top - drop, w.z + u);
-      }
-      geo.computeVertexNormals();
-      const mat = new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      // two curved sheets (front and a slightly wider one behind, for depth): a parabola from the
+      // lip outward and down, landing in the plunge pool
+      const sheet = (wid, back, seed) => {
+        const geo = new THREE.PlaneGeometry(wid, 1, 14, 48);
+        const p = geo.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const u = p.getX(i), v = 0.5 - p.getY(i); // v: 0 top .. 1 bottom
+          const drop = v * H;
+          const outX = Math.sqrt(Math.max(drop, 0) / H) * w.out * 0.9 + 0.3 + Math.min(1, v * 6) * 2.2 - back;   // clears the rock face below the lip
+          p.setXYZ(i, w.x + outX, w.top - drop, w.z + u * (1 + v * 0.25));   // the curtain spreads as it falls
+        }
+        geo.computeVertexNormals();
+        const mat = new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false, side: THREE.DoubleSide,
+          uniforms: { uTime: shared.uTime, uNight: shared.uNight, uDecay: shared.uDecay, uSeed: { value: seed }, uH: { value: H } },
+          vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+            void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+          fragmentShader: `uniform float uTime; uniform float uNight; uniform float uDecay; uniform float uSeed; uniform float uH;
+            varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+            float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
+            float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+            void main(){
+              float v = 1.0 - vUv.y;                       // 0 at the lip .. 1 at the pool
+              // water accelerates as it falls: the pattern scrolls by the distance fallen (~ t + v^2)
+              float fall = v * v * uH * 0.12 + v * uH * 0.05;
+              float x = vUv.x * 46.0 + uSeed * 13.0;
+              float strands = n(vec2(x, fall * 0.8 - uTime * 2.2)) * 0.55 + n(vec2(x * 2.3, fall * 1.6 - uTime * 3.4)) * 0.3 + n(vec2(x * 5.0, fall * 3.0 - uTime * 5.0)) * 0.15;
+              // ragged, shifting edges; gaps open lower down where the curtain breaks up
+              float e = n(vec2(v * 6.0 - uTime * 0.8, uSeed * 3.0)) * 0.08;
+              float edge = smoothstep(0.0, 0.1 + e, vUv.x) * smoothstep(1.0, 0.9 - e, vUv.x);
+              float gaps = smoothstep(0.25, 0.55, strands + 0.35 - v * 0.25);
+              float foam = smoothstep(0.55, 1.0, v) * (0.6 + 0.4 * n(vec2(x * 0.7, fall * 2.0 - uTime * 6.0)));
+              // thin water is clear and blue-green, thick strands are white: the curtain reads as falling water
+              float thick = smoothstep(0.35, 0.85, strands);
+              float a = (0.12 + thick * 0.8 + strands * 0.15) * edge * gaps;
+              a = max(a, foam * edge * 0.9) * smoothstep(0.0, 0.04, v);
+              float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
+              vec3 c = mix(vec3(0.42, 0.78, 0.88), vec3(1.0), clamp(thick * 0.9 + foam + fres * 0.3, 0.0, 1.0));
+              c = mix(c, vec3(0.55, 0.62, 0.5), uDecay * 0.6);
+              c *= mix(1.0, 0.18, uNight);
+              gl_FragColor = vec4(c, clamp(a, 0.0, 1.0) * 0.92);
+            }`,
+        });
+        const m = new THREE.Mesh(geo, mat);
+        m.userData.noAO = true; m.renderOrder = back > 0 ? 2 : 3;
+        this.group.add(m);
+        return mat;
+      };
+      const mat = sheet(w.w, 0, 0.0);
+      sheet(w.w * 1.05, 0.35, 4.7);
+      // churning foam where the water lands
+      const landX = w.x + w.out * 0.9 + 2.5, landZ = w.z;
+      const fg = new THREE.CircleGeometry(w.w * 0.95, 48); fg.rotateX(-Math.PI / 2);
+      const foamMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false,
         uniforms: { uTime: shared.uTime, uNight: shared.uNight, uDecay: shared.uDecay },
-        vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-        fragmentShader: `uniform float uTime; uniform float uNight; uniform float uDecay; varying vec2 vUv;
+        vertexShader: `varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+        fragmentShader: `uniform float uTime; uniform float uNight; uniform float uDecay; varying vec2 vP;
           float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
           float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
           void main(){
-            float v = 1.0 - vUv.y;
-            float s = n(vec2(vUv.x * 40.0, v * 6.0 - uTime * 3.2)) * 0.6 + n(vec2(vUv.x * 90.0, v * 14.0 - uTime * 5.0)) * 0.4;
-            float edge = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
-            float a = (0.35 + s * 0.65) * edge * (0.75 + v * 0.25);
-            vec3 c = mix(vec3(0.75, 0.92, 1.0), vec3(1.0), s);
-            c = mix(c, vec3(0.55, 0.62, 0.5), uDecay * 0.6);
-            c *= mix(1.0, 0.18, uNight);
-            gl_FragColor = vec4(c, a * 0.9);
+            float r = length(vP) / ${(w.w * 0.95).toFixed(2)};
+            float ang = atan(vP.y, vP.x);
+            // foam rings pushed outward from the impact, broken up by noise
+            float rings = n(vec2(ang * 4.0, r * 9.0 - uTime * 1.6)) * 0.6 + n(vec2(vP * 1.7 + uTime * 0.3)) * 0.4;
+            float a = smoothstep(1.0, 0.25, r) * smoothstep(0.35, 0.75, rings + (1.0 - r) * 0.45);
+            vec3 c = mix(vec3(1.0), vec3(0.6, 0.66, 0.55), uDecay * 0.6) * mix(1.0, 0.2, uNight);
+            gl_FragColor = vec4(c, a * 0.85);
           }`,
       });
-      const m = new THREE.Mesh(geo, mat);
-      m.userData.noAO = true; m.renderOrder = 3;
-      this.group.add(m);
-      // mist at the foot
-      const n = 500;
+      const foam = new THREE.Mesh(fg, foamMat);
+      foam.position.set(landX + 1.0, w.bottom + 0.04, landZ);
+      foam.userData.noAO = true; foam.renderOrder = 2;
+      this.group.add(foam);
+      // fine mist rising and drifting off the plunge, and spray droplets thrown up
+      const n = 700;
       const mg = new THREE.BufferGeometry();
       const pos = new Float32Array(n * 3), seed = new Float32Array(n);
       for (let k = 0; k < n; k++) { seed[k] = this.r(); }
       mg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const mist = new THREE.Points(mg, pointsMaterial(this.dot, { color: 0xffffff, size: 2.6, opacity: 0.18 }));
+      const mist = new THREE.Points(mg, pointsMaterial(this.dot, { color: 0xffffff, size: 1.8, opacity: 0.055 }));
       mist.frustumCulled = false; mist.userData.noAO = true;
       this.group.add(mist);
-      this.falls.push({ w, mist, pos, seed, n, mat });
+      const ns = 500;
+      const sg = new THREE.BufferGeometry();
+      const spos = new Float32Array(ns * 3), sseed = new Float32Array(ns);
+      for (let k = 0; k < ns; k++) sseed[k] = this.r();
+      sg.setAttribute('position', new THREE.BufferAttribute(spos, 3));
+      const spray = new THREE.Points(sg, pointsMaterial(this.dot, { color: 0xf2fbff, size: 0.18, opacity: 0.8 }));
+      spray.frustumCulled = false; spray.userData.noAO = true;
+      this.group.add(spray);
+      this.falls.push({ w, mist, pos, seed, n, mat, spray, spos, sseed, ns, landX, landZ });
     }
   }
 
@@ -254,12 +304,22 @@ export class FX {
       const w = f.w;
       for (let k = 0; k < f.n; k++) {
         const s = f.seed[k];
-        const ph = (t * 0.25 + s * 7) % 1;
-        f.pos[k * 3] = w.x + w.out * 0.9 + Math.sin(s * 50) * 4 + ph * 3;
-        f.pos[k * 3 + 1] = w.bottom + 0.5 + ph * 7 * (0.4 + s);
-        f.pos[k * 3 + 2] = w.z + (s - 0.5) * w.w * 1.4 + Math.sin(t + s * 9) * 1.5;
+        const ph = (t * 0.18 + s * 7) % 1;              // each puff rises, spreads and drifts off
+        const a = s * 91.0, rad = (0.3 + ph * 1.4) * w.w * 0.5;
+        f.pos[k * 3] = f.landX + Math.cos(a) * rad + ph * 4 + shared.uWind.value.x * ph * 3;
+        f.pos[k * 3 + 1] = w.bottom + 0.3 + ph * ph * 9 * (0.3 + s);
+        f.pos[k * 3 + 2] = f.landZ + Math.sin(a) * rad * 1.3 + shared.uWind.value.y * ph * 3;
       }
       f.mist.geometry.attributes.position.needsUpdate = true;
+      for (let k = 0; k < f.ns; k++) {
+        const s = f.sseed[k];
+        const ph = (t * (0.9 + s * 0.6) + s * 13) % 1;  // a short ballistic hop out of the pool
+        const a = s * 57.0, sp = 2.5 + (s * 7 % 1) * 3.5;
+        f.spos[k * 3] = f.landX + Math.cos(a) * (0.5 + sp * ph) * 0.9;
+        f.spos[k * 3 + 1] = w.bottom + Math.max(0, (3.5 + s * 3) * ph - 6 * ph * ph);
+        f.spos[k * 3 + 2] = f.landZ + Math.sin(a) * (0.5 + sp * ph) * 1.2;
+      }
+      f.spray.geometry.attributes.position.needsUpdate = true;
     }
     // bubbles drift up around the player in daylight (fewer as Halcyon decays)
     {
