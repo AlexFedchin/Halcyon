@@ -526,7 +526,7 @@ class Game {
     }
     this.applyEnv(dt);
     this.world.update(dt, this.t, { decay: st.set.decay, day: st.day, night: this.env.night, storm: this.env.storm, lampsOn: smooth(0.25, 0.6, this.env.night) * (this.state === 'menu' ? 0 : 1), flicker: st.phase === 'day' ? 0 : st.set.flicker,
-      onPop: (b) => this.audio.play(Math.random() < 0.5 ? 'pop1' : 'pop2', { pos: b, ref: 2, max: 14, vol: 0.4, rate: 1.2 + Math.random() * 0.5 }) });
+      onPop: (b, touched) => this.audio.play(Math.random() < 0.5 ? 'pop1' : 'pop2', { pos: b, ref: 2, max: 14, vol: touched ? 0.85 : 0.4, rate: (touched ? 1.0 : 1.2) + Math.random() * 0.5 - b.r * 0.3 }) });
     if (this.state === 'menu') this.audio.updateListener(this.camera);
     this.post.render(rdt);
     if (this.reportPending) { this.reportPending = false; this.report(); }

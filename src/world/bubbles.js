@@ -109,7 +109,56 @@ export class Bubbles {
     }));
     this.sparkles.frustumCulled = false; this.sparkles.userData.noAO = true;
     this.group.add(this.sparkles);
+    // pop bursts: a spray of iridescent droplets and a quick flash ring where a bubble breaks
+    const nB = 320;
+    const bg = new THREE.BufferGeometry();
+    this.bPos = new Float32Array(nB * 3).fill(-999);
+    this.bA = new Float32Array(nB * 2);   // alpha, hue
+    bg.setAttribute('position', new THREE.BufferAttribute(this.bPos, 3));
+    bg.setAttribute('aAH', new THREE.BufferAttribute(this.bA, 2));
+    this.bData = Array.from({ length: nB }, () => ({ life: 0, max: 1, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, s: 1, ring: false }));
+    this.bNext = 0;
+    this.burst = new THREE.Points(bg, new THREE.ShaderMaterial({
+      uniforms: { tStar: this.spU.tStar, uScale: { value: 600 } }, transparent: true, depthWrite: false, blending: THREE.NormalBlending,
+      vertexShader: `attribute vec2 aAH; uniform float uScale; varying vec2 vAH;
+        void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vAH = aAH; float ring = step(1.5, aAH.y); float grow = 0.35 + (aAH.y - 2.0) * 1.8; gl_PointSize = uScale * mix(0.032 * (0.5 + 0.5 * aAH.x), 0.45 * grow, ring) / -mv.z; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform sampler2D tStar; varying vec2 vAH;
+        void main(){
+          vec2 q = gl_PointCoord - 0.5; float r = length(q);
+          vec3 film = 0.65 + 0.35 * cos(6.2831 * (fract(vAH.y) + vec3(0.0, 0.33, 0.67)));
+          if (vAH.y > 1.5) {
+            // flash ring: a thin iridescent circle
+            float a = smoothstep(0.5, 0.44, r) * smoothstep(0.32, 0.44, r);
+            gl_FragColor = vec4(mix(vec3(1.0), film, 0.6) * 1.6, a * vAH.x);
+          } else {
+            // droplet: a glossy bead, film-coloured rim, white glint
+            if (r > 0.5) discard;
+            float rim = smoothstep(0.25, 0.5, r);
+            float glint = smoothstep(0.18, 0.0, length(q - vec2(-0.12, -0.12)));
+            vec3 c = mix(vec3(0.85, 0.95, 1.0), film, rim) * 1.3 + glint * 1.5;
+            gl_FragColor = vec4(c, (0.55 + 0.45 * rim) * vAH.x);
+          }
+        }`,
+    }));
+    this.burst.frustumCulled = false; this.burst.userData.noAO = true; this.burst.renderOrder = 6;
+    this.group.add(this.burst);
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._p = new THREE.Vector3();
+  }
+
+  /** Break a bubble: droplets flung out of its film and a flash ring that expands and fades. */
+  popAt(b) {
+    const n = Math.round(10 + b.r * 40);
+    const take = () => { const d = this.bData[this.bNext]; this.bNext = (this.bNext + 1) % this.bData.length; return d; };
+    const ring = take();
+    Object.assign(ring, { life: 0.22, max: 0.22, x: b.x, y: b.y, z: b.z, vx: 0, vy: 0, vz: 0, ring: true, hue: this.r() });
+    for (let i = 0; i < n; i++) {
+      const d = take();
+      const u = this.r() * 2 - 1, a = this.r() * Math.PI * 2, k = Math.sqrt(1 - u * u);
+      const dx = Math.cos(a) * k, dy = u, dz = Math.sin(a) * k;
+      const sp = (1.4 + this.r() * 2.2) * (0.6 + b.r);
+      Object.assign(d, { life: 0.45 + this.r() * 0.4, x: b.x + dx * b.r, y: b.y + dy * b.r, z: b.z + dz * b.r, vx: dx * sp, vy: dy * sp + 0.6, vz: dz * sp, ring: false, hue: this.r() });
+      d.max = d.life;
+    }
   }
 
   update(dt, t, env) {
@@ -131,6 +180,12 @@ export class Bubbles {
         const big = this.r() < 0.18;
         b.r = big ? 0.45 + this.r() * 0.6 : 0.05 + this.r() * 0.22; b.vy = 0.15 + this.r() * 0.35; b.life = 14 + this.r() * 16;
       }
+      if (b.life > 0.2) {
+        // walking through a bubble pops it (body: a capsule from the feet to the head)
+        const P = shared.uPlayer.value;
+        const cy = Math.min(Math.max(b.y, P.y + 0.3), P.y + 1.6);
+        if (Math.hypot(b.x - P.x, b.y - cy, b.z - P.z) < b.r + 0.35) { this.popAt(b); env.onPop?.(b, true); b.life = 0; }
+      }
       if (b.life > 0) {
         b.life -= dt;
         b.y += b.vy * dt;
@@ -139,7 +194,7 @@ export class Bubbles {
         const pop = b.life < 0.2 ? b.life / 0.2 : Math.min(1, (30 - b.life) * 2);
         const wob = 1 + Math.sin(t * 5 + b.ph) * 0.03;
         m4.compose(p.set(b.x, b.y, b.z), q, sc.set(b.r * wob * pop, b.r / wob * pop, b.r * pop));
-        if (b.life <= 0 && Math.hypot(b.x - cam.x, b.y - cam.y, b.z - cam.z) < 12) env.onPop?.(b);
+        if (b.life <= 0 && Math.hypot(b.x - cam.x, b.y - cam.y, b.z - cam.z) < 12) { this.popAt(b); env.onPop?.(b); }
       } else m4.compose(p.set(0, -999, 0), q, sc.setScalar(0.001));
       this.near.setMatrixAt(i, m4);
     });
@@ -160,5 +215,18 @@ export class Bubbles {
       this.spPos[i * 3] = x; this.spPos[i * 3 + 1] = Math.max(this.t.height(x, z), 0.1) + s.h; this.spPos[i * 3 + 2] = z;
     });
     this.sparkles.geometry.attributes.position.needsUpdate = true;
+    // bursts
+    for (let i = 0; i < this.bData.length; i++) {
+      const d = this.bData[i];
+      if (d.life <= 0) { if (this.bA[i * 2] !== 0) { this.bA[i * 2] = 0; this.bPos[i * 3 + 1] = -999; } continue; }
+      d.life -= dt;
+      const k = Math.max(0, d.life / d.max);
+      if (!d.ring) { d.vy -= 5 * dt; d.vx *= 1 - 2 * dt; d.vz *= 1 - 2 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; }
+      this.bPos[i * 3] = d.x; this.bPos[i * 3 + 1] = d.y; this.bPos[i * 3 + 2] = d.z;
+      this.bA[i * 2] = d.ring ? k * 0.9 : k;
+      this.bA[i * 2 + 1] = d.ring ? 2.0 + (1 - k) * 0.99 : d.hue;   // ring: 2 + growth
+    }
+    this.burst.geometry.attributes.position.needsUpdate = true;
+    this.burst.geometry.attributes.aAH.needsUpdate = true;
   }
 }
