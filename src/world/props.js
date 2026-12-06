@@ -90,27 +90,25 @@ export async function buildProps(ctx, structs) {
     collision.addCylinder(tx, ty, tz, 1.4, 30, 10);
     out.turbines.push({ obj: t, blades, speed: 0.9 + r() * 0.4, x: tx, z: tz, y: ty });
   }
-  // blades rotate about their hub: find the hub axis from the blades' bounds once
+  // Blades turn about their own node origin (the hub), around the axis the model's own animation
+  // uses: read it from the clip's rotation track (the blades' bounding-box centre is not the hub
+  // of a three-blade rotor, and a world-space axis ignored each turbine's yaw).
+  const clip = turbineG.animations?.[0];
+  const qt = clip?.tracks.find((k) => k.name.endsWith('.quaternion'));
+  const axisP = new THREE.Vector3(0, 0, 1);
+  if (qt && qt.values.length >= 8) {
+    const q0 = new THREE.Quaternion().fromArray(qt.values, 0);
+    const q1 = new THREE.Quaternion().fromArray(qt.values, 4);
+    const dq = q1.multiply(q0.invert());   // rotation in the parent's frame between two keys
+    const sn = Math.sqrt(1 - Math.min(1, dq.w * dq.w));
+    if (sn > 1e-5) axisP.set(dq.x / sn, dq.y / sn, dq.z / sn).normalize();
+    if (dq.w < 0) axisP.negate();
+  }
   for (const tb of out.turbines) {
     if (!tb.blades) continue;
-    tb.obj.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(tb.blades);
-    const c = box.getCenter(new THREE.Vector3());
-    // re-parent the blades under a pivot at the hub centre
-    const pivot = new THREE.Group();
-    tb.blades.parent.add(pivot);
-    pivot.position.copy(tb.blades.parent.worldToLocal(c.clone()));
-    pivot.updateMatrixWorld(true);
-    pivot.attach(tb.blades);
-    tb.pivot = pivot;
-    pivot.updateMatrixWorld(true);
-    // the rotor spins around the nacelle's forward axis: the thinnest dimension of the blades' box
-    const size = box.getSize(new THREE.Vector3());
-    const local = new THREE.Vector3();
-    const inv = new THREE.Matrix4().copy(pivot.matrixWorld).invert();
-    const axisW = size.x < size.z ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
-    local.copy(axisW).transformDirection(inv).normalize();
-    tb.axis = local;
+    tb.pivot = tb.blades;
+    tb.axis = axisP.clone();
+    tb.q = new THREE.Quaternion();
   }
 
   // ── sailboats ──
@@ -243,7 +241,7 @@ export function updateProps(props, dt, t, decay, day) {
     // turbines slow and stall as Halcyon fails; on the last day they turn backwards
     const target = day >= 5 ? -0.25 : day >= 4 ? 0.05 : 1.2 * tb.speed * (1 - decay * 0.6);
     tb.cur = (tb.cur ?? target) + (target - (tb.cur ?? target)) * Math.min(1, dt * 0.2);
-    tb.pivot.rotateOnAxis(tb.axis, tb.cur * dt);
+    tb.pivot.quaternion.premultiply(tb.q.setFromAxisAngle(tb.axis, tb.cur * dt));
   }
   for (const b of props.boats) {
     b.obj.position.y = -0.6 + Math.sin(t * 0.8 + b.phase) * 0.18;
