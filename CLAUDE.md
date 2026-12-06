@@ -19,6 +19,7 @@
 - 03 Continuous railings and interiors: https://claude.ai/artifact/CJPnFuCLQbij1RwpiJMFi4 (`docs/changes/03-railings-interiors/`)
 - 04 F8 report comment box: https://claude.ai/artifact/4XXxMAWXR5RbedN2R2ARwm (`docs/changes/04-f8-comment/`)
 - 05 Report fixes, real lamp light, far grass, new music: https://claude.ai/artifact/FbMGLoVgZXnaqKAZX2r9Er (`docs/changes/05-report-fixes/`)
+- 06 All 27 evening reports fixed, liquid-glass menus: https://claude.ai/artifact/UANxNwg6YM3ochboBDS3aE (`docs/changes/06-report-fixes-glass/`)
 
 ## Workflow
 - Screenshot tour: `npx electron tools/smoke.js [names]` → `tools/out/*.png`; contact sheets with `python tools/sheet.py`.
