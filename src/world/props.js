@@ -2,7 +2,7 @@
 // the monorail train. Plus the glossy info screens whose messages change as the days go wrong.
 import * as THREE from 'three';
 import { loadGLB, extractVariants, scaleVariant, normalizeScene } from '../core/assets.js';
-import { register, registerTree } from '../render/materials.js';
+import { register, registerTree, glowMaterial } from '../render/materials.js';
 import { PATHS, PLACES } from './map.js';
 import { polyDist } from './terrainGen.js';
 import { rng } from '../core/noise.js';
@@ -11,6 +11,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 function instance(v, items, parent, { cast = true } = {}) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), p = new THREE.Vector3();
+  const made = [];
   for (const part of v.parts) {
     register(part.material);
     const im = new THREE.InstancedMesh(part.geometry, part.material, items.length);
@@ -18,7 +19,9 @@ function instance(v, items, parent, { cast = true } = {}) {
     im.castShadow = cast; im.receiveShadow = true;
     im.computeBoundingSphere();
     parent.add(im);
+    made.push(im);
   }
+  return made;
 }
 
 export async function buildProps(ctx, structs) {
@@ -51,7 +54,7 @@ export async function buildProps(ctx, structs) {
       // the lamp head faces the walkway
       lamps.push({ x: lx, y: ly - 0.05, z: lz, ry: Math.atan2(dx, dz) + (side > 0 ? Math.PI / 2 : -Math.PI / 2) });
       const headOff = 1.2;
-      out.lamps.push({ x: lx + dz / l * headOff * side * 0.3, y: ly + 6.0, z: lz - dx / l * headOff * side * 0.3, kind: 'street', color: 0xdff4ff });
+      out.lamps.push({ x: lx + dz / l * headOff * side * 0.3, y: ly + 6.0, z: lz - dx / l * headOff * side * 0.3, kind: 'street', color: 0xdff4ff, led: lamps.length - 1 });
       collision.addCylinder(lx, ly, lz, 0.12, 5.5, 6);
       if ((i / 14) % 3 === 1) {
         const bx = x + dz / l * (off + 0.2) * side, bz = z - dx / l * (off + 0.2) * side;
@@ -60,7 +63,24 @@ export async function buildProps(ctx, structs) {
     }
   }
   for (const s of structs.plantSpots) if (s.kind === 'bench') benches.push({ x: s.x, y: s.y, z: s.z, ry: s.ry });
-  instance(lampV, lamps, group);
+  // the lamp head's LED grid is the glowing part at night: its own emissive material, lit per
+  // lamp through an instanced glow attribute (FX sets it, with the decay flicker)
+  const ledPart = lampV.parts.find((p) => /^yrr47y46/.test(p.material.name || ''));
+  if (ledPart) {
+    const m = ledPart.material.clone();
+    m.name = 'streetLED';
+    m.color = new THREE.Color(0.85, 0.9, 0.95);
+    m.emissive = new THREE.Color(0xffffff); m.emissiveMap = null; m.emissiveIntensity = 1;
+    ledPart.material = glowMaterial(m);
+  }
+  const lampMeshes = instance(lampV, lamps, group);
+  const ledMesh = ledPart ? lampMeshes[lampV.parts.indexOf(ledPart)] : null;
+  if (ledMesh) {
+    ledMesh.geometry = ledMesh.geometry.clone();
+    ledMesh.geometry.setAttribute('aGlow', new THREE.InstancedBufferAttribute(new Float32Array(lamps.length * 3), 3));
+    ledMesh.castShadow = false;
+    out.streetLED = ledMesh;
+  }
   instance(benchV, benches, group);
   for (const b of benches) collision.addBox(b.x, b.y + 0.25, b.z, 1.6, 0.5, 0.6, b.ry);
 

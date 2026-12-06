@@ -1,9 +1,10 @@
 // Effects: fountain jets, the waterfall and its mist, pool surfaces, floating iridescent bubbles
-// (the most Frutiger Aero thing there is), fireflies, rain, lamp halos and a small pool of real
+// (the most Frutiger Aero thing there is), fireflies, rain, glowing lamp fixtures and a small pool of real
 // point lights handed to the lamps nearest the player at night.
 import * as THREE from 'three';
 import { waterMaterial } from './water.js';
-import { register, shared } from '../render/materials.js';
+import { register, shared, glowMaterial } from '../render/materials.js';
+import { M } from './palette.js';
 import { rng } from '../core/noise.js';
 
 function softDot() {
@@ -186,26 +187,41 @@ export class FX {
   }
 
   buildLamps() {
-    // all lamps get a halo sprite; the nearest ones also get a real light
+    // No painted halos: every lamp glows from a real part. Street lamps light their LED grid,
+    // bollards, handrail and pendant lamps get a frosted glass globe; interiors have their light
+    // coves. The glow is a per-instance emissive colour (zero when off) that bloom picks up.
     this.lamps = [];
-    const geo = new THREE.BufferGeometry();
     const all = this.s.lamps;
-    const pos = new Float32Array(all.length * 3), col = new Float32Array(all.length * 3);
-    all.forEach((l, i) => {
-      pos.set([l.x, l.y, l.z], i * 3);
-      const c = new THREE.Color(l.color || 0xffffff);
-      col.set([c.r, c.g, c.b], i * 3);
-      this.lamps.push({ ...l, flick: this.r() * 100, on: 1 });
+    const globes = [], posts = [];
+    const BOLLARD = { dome: 1.2, spire: 1.2, spa: 2.5 };
+    const PENDANT = { canopy: 0.6, kiosk: 0.3, stage: 0.8, porch: 0.5, ring: 0.8 };
+    all.forEach((l) => {
+      const L = { ...l, flick: this.r() * 100, on: 1, globe: -1 };
+      const k = l.kind;
+      if (k === 'street' || k === 'interior' || k === 'lodge') { /* LED grid / light coves */ }
+      else if (l.fixture === 'post') { L.globe = globes.length; globes.push([l.x, l.y + 0.1, l.z, 0.1]); posts.push([l.x, l.y - 0.02, l.z, 0.12]); }
+      else if (BOLLARD[k]) { L.globe = globes.length; globes.push([l.x, l.y, l.z, k === 'spa' ? 0.17 : 0.13]); posts.push([l.x, l.y - BOLLARD[k], l.z, BOLLARD[k] - 0.1]); }
+      else { const rod = PENDANT[k] ?? 0.5; L.globe = globes.length; globes.push([l.x, l.y, l.z, l.small ? 0.12 : 0.2]); posts.push([l.x, l.y, l.z, rod]); }
+      this.lamps.push(L);
     });
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    this.haloCol = col;
-    this.haloBase = col.slice();
-    const m = pointsMaterial(this.dot, { size: 2.2, additive: true, opacity: 0 });
-    m.vertexColors = true;
-    this.halos = new THREE.Points(geo, m);
-    this.halos.frustumCulled = false; this.halos.userData.noAO = true;
-    this.group.add(this.halos);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+    const gGeo = new THREE.SphereGeometry(1, 18, 12);
+    gGeo.setAttribute('aGlow', new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, globes.length) * 3), 3));
+    const gMat = glowMaterial(new THREE.MeshStandardMaterial({ color: 0xf2f8fc, roughness: 0.3, metalness: 0, name: 'lampGlobe' }));
+    this.globes = new THREE.InstancedMesh(gGeo, gMat, Math.max(1, globes.length));
+    this.globes.count = globes.length;
+    globes.forEach(([x, y, z, r], i) => this.globes.setMatrixAt(i, m4.compose(p.set(x, y, z), q, sc.setScalar(r))));
+    this.globes.castShadow = false; this.globes.receiveShadow = false; this.globes.userData.noAO = true;
+    this.globes.computeBoundingSphere();
+    this.group.add(this.globes);
+    const pGeo = new THREE.CylinderGeometry(0.03, 0.04, 1, 10).translate(0, 0.5, 0);
+    this.posts = new THREE.InstancedMesh(pGeo, M.chrome, Math.max(1, posts.length));
+    this.posts.count = posts.length;
+    posts.forEach(([x, y, z, h], i) => this.posts.setMatrixAt(i, m4.compose(p.set(x, y, z), q, sc.set(1, h, 1))));
+    this.posts.computeBoundingSphere();
+    this.group.add(this.posts);
+    this.globeGlow = gGeo.attributes.aGlow;
+    this.ledGlow = this.s.streetLED?.geometry.attributes.aGlow || null;
     this.lightPool = [];
     const n = this.q.lights;
     for (let i = 0; i < n; i++) {
@@ -307,8 +323,9 @@ export class FX {
     // lamps: on at dusk, flickering more each day; nearest ones get real lights
     {
       const lit = env.lampsOn;
-      this.halos.material.opacity = lit * 0.75;
       const flickAmt = env.flicker;
+      const c = this._lc || (this._lc = new THREE.Color());
+      const G = this.globeGlow.array, LED = this.ledGlow?.array;
       for (let i = 0; i < this.lamps.length; i++) {
         const l = this.lamps[i];
         let on = 1;
@@ -318,9 +335,12 @@ export class FX {
           if (flickAmt > 0.75 && (l.flick % 3) < 1.2) on = 0; // some are dead
         }
         l.on = on * (l.always ? Math.max(lit, env.night > 0.3 ? 1 : 0) : lit);
-        this.haloCol[i * 3] = this.haloBase[i * 3] * l.on; this.haloCol[i * 3 + 1] = this.haloBase[i * 3 + 1] * l.on; this.haloCol[i * 3 + 2] = this.haloBase[i * 3 + 2] * l.on;
+        c.set(l.color || 0xffffff);
+        if (l.globe >= 0) { const k = l.on * 7; G[l.globe * 3] = c.r * k; G[l.globe * 3 + 1] = c.g * k; G[l.globe * 3 + 2] = c.b * k; }
+        if (LED && l.led !== undefined) { const k = l.on * 5; LED[l.led * 3] = c.r * k; LED[l.led * 3 + 1] = c.g * k; LED[l.led * 3 + 2] = c.b * k; }
       }
-      this.halos.geometry.attributes.color.needsUpdate = true;
+      this.globeGlow.needsUpdate = true;
+      if (this.ledGlow) this.ledGlow.needsUpdate = true;
       // assign the light pool
       const near = this.lamps.filter((l) => l.on > 0.05).map((l) => ({ l, d: (l.x - cam.x) ** 2 + (l.z - cam.z) ** 2 })).sort((a, b) => a.d - b.d);
       this.lightPool.forEach((L, i) => {

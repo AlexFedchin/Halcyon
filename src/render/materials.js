@@ -116,3 +116,20 @@ export function addWind(mat, { h = 5, amp = 0.25, flutter = 0.04, key = 'wind' }
       }`);
   });
 }
+
+/**
+ * A material that glows per instance: the geometry carries an instanced vec3 'aGlow' (HDR colour,
+ * zero when off) added to the emissive light, so one instanced draw can hold lamps that are on,
+ * off or flickering. Bloom picks the bright ones up: the glow comes from the fixture itself.
+ */
+export function glowMaterial(mat) {
+  addHook(mat, 'glow', (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aGlow; varying vec3 vGlow;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGlow;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = totalEmissiveRadiance * 0.0 + vGlow;');
+  });
+  return register(mat);
+}

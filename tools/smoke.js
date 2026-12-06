@@ -81,6 +81,8 @@ const SHOTS = [
   ['fix_grassfar2', 1, 11, -8, 90, 3.3, 0.0, null, null],
   ['fix_lamps', 1, 22.5, 22, 38, 0.55, 0.0],
   ['fix_lamps2', 1, 22.5, 40, -195, 0.1, 0.1],
+  ['fix_lamps3', 1, 22.5, 172, 230, -2.42, -0.05],
+  ['fix_lamps4', 1, 22.5, 0.57, 20.5, 0.78, 0.5],
   // F8 comment box (keep last: it stays open). Types a comment and presses Enter after the shot.
   ['report_box', 1, 11, -8, 30, -0.25, 0.05, null, "{__H.game.noReportComment=false; __H.game.reportPending=true; setTimeout(()=>{document.getElementById('reportText').value='Railing floats above the step here';}, 1200);}"],
 ];

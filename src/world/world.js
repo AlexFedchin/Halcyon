@@ -42,6 +42,7 @@ export class World {
     this.structs = await step('Raising Halcyon', 0.38, () => buildStructures({ scene, collision: this.collision, terrain: this.terrain }));
     this.props = await step('Placing the furniture', 0.48, () => buildProps({ scene, terrain: this.terrain, collision: this.collision }, this.structs));
     this.structs.lamps.push(...this.props.lamps);
+    this.structs.streetLED = this.props.streetLED;
     const kinds = await step('Growing the gardens', 0.58, () => loadFloraKinds());
     await step('Planting', 0.7, () => {
       const ex = [

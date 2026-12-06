@@ -537,7 +537,12 @@ function pier(B, out, terrain) {
   for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; B.cyl(M.chrome, kx + Math.cos(a) * 2.9, kg + 0.3, kz + Math.sin(a) * 2.9, 0.06, 0.06, 2.7, { seg: 8, collide: false }); }
   out.signs.push({ x: kx + 2.7, y: kg + 1.0, z: kz + 0.2, ry: Math.PI / 2, w: 1.2, h: 0.5, kind: 'kiosk' });
   out.lamps.push({ x: kx, y: kg + 2.7, z: kz, kind: 'kiosk', color: 0xfff0d0 });
-  for (let i = 1; i < pts.length; i += 6) out.lamps.push({ x: pts[i][0], y: deckY + 0.9, z: pts[i][2], kind: 'pier', color: 0xffe0b0, small: true });
+  // lamps: glass globes on the handrail, alternating sides (they used to hang over the walkway)
+  for (let i = 1, k = 0; i < pts.length - 1; i += 6, k++) {
+    const a = pts[i - 1], c = pts[i + 1], dx = c[0] - a[0], dz = c[2] - a[2], l = Math.hypot(dx, dz) || 1, sd = k % 2 ? 1.6 : -1.6;
+    if (nearPlatform(pts[i])) continue;
+    out.lamps.push({ x: pts[i][0] - dz / l * sd, y: pts[i][1] + 1.1, z: pts[i][2] + dx / l * sd, kind: 'pier', color: 0xffe0b0, small: true, fixture: 'post' });
+  }
   out.pier = { pts, deckY };
   out.sounds.push({ name: 'amb_seagulls', x: 260, y: 8, z: 330, ref: 30, max: 160 });
 }
@@ -590,8 +595,9 @@ function bridges(B, out, terrain) {
     }
     B.deck(M.wood, pts, 3, 0.3, { uv: 2.5 });
     B.railing(pts, 1.4, M); B.railing(pts, -1.4, M);
-    const mid = pts[n >> 1];
-    out.lamps.push({ x: mid[0], y: mid[1] + 1.3, z: mid[2], kind: 'bridge', color: 0xffe0b0, small: true });
+    const mid = pts[n >> 1], a = pts[(n >> 1) - 1], c = pts[(n >> 1) + 1];
+    const dx = c[0] - a[0], dz = c[2] - a[2], l = Math.hypot(dx, dz) || 1;
+    for (const sd of [1.4, -1.4]) out.lamps.push({ x: mid[0] - dz / l * sd, y: mid[1] + 1.1, z: mid[2] + dx / l * sd, kind: 'bridge', color: 0xffe0b0, small: true, fixture: 'post' });
   }
 }
 
