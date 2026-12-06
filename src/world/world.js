@@ -18,7 +18,7 @@ import { Bubbles } from './bubbles.js';
 import { Fauna } from './fauna.js';
 import { Sky } from '../render/sky.js';
 import { attachCSM, shared, registerTree } from '../render/materials.js';
-import { PLACES, WORLD } from './map.js';
+import { PLACES, WORLD, DAYS } from './map.js';
 import { log } from '../core/log.js';
 import { clamp, smooth, lerp } from '../core/noise.js';
 
@@ -51,6 +51,7 @@ export class World {
         { x: DOME.x, z: DOME.z, r: DOME.R + 3 }, { x: SPIRE.x, z: SPIRE.z, r: 22 }, { x: PLACES.amphi.x, z: PLACES.amphi.z, r: 34 },
         { x: 158, z: 214, r: 6 }, { x: 70, z: -40, r: 18 },
         ...this.props.turbines.map((t) => ({ x: t.x, z: t.z, r: 5 })),
+        ...DAYS.flatMap((D) => D.orbs.map(([x, z]) => ({ x, z, r: 3 }))),   // orbs stay in the open
       ];
       if (this.structs.cliff) ex.push({ x: this.structs.cliff.ex - 9, z: this.structs.cliff.zc - 16, r: 10 });
       this.flora = floraStageFix(new Flora(kinds, this.terrain, ex));

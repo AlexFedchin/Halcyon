@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { DAYS, PLACES } from '../world/map.js';
 import { register } from '../render/materials.js';
 import { log } from '../core/log.js';
+import { OrbFX } from '../world/orbfx.js';
 
 // per-day world settings (index 0 = day 1)
 export const DAY_SET = [
@@ -62,6 +63,7 @@ export class Story {
     const ringM = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xbff8ff, emissiveIntensity: 2, metalness: 0.5, roughness: 0.2 });
     register(shell); register(core); register(ringM);
     this.orbMats = { shell, core, ringM };
+    this.orbfx = new OrbFX(this.group);
     DAYS.forEach((D, di) => {
       D.orbs.forEach(([x, z, flag], oi) => {
         const g = new THREE.Group();
@@ -191,8 +193,10 @@ export class Story {
 
     // orbs bob and spin; pick up on touch
     const p = g.player.pos;
+    this._chest = this._chest || new THREE.Vector3();
+    this.orbfx?.update(dt, this._chest.set(p.x, p.y + 1.1, p.z));
     for (const o of this.orbs) {
-      if (!o.g.visible) continue;
+      if (!o.g.visible || this.orbsTaken.has(o.key)) continue;   // (a taken orb is still dissolving)
       o.g.position.y = o.base + Math.sin(t * 1.6 + o.i) * 0.15;
       o.ring.rotation.x = t * 0.9 + o.i; o.ring.rotation.y = t * 1.3;
       const d = Math.hypot(o.g.position.x - p.x, o.g.position.y - (p.y + 1.1), o.g.position.z - p.z);
@@ -211,12 +215,12 @@ export class Story {
 
   takeOrb(o) {
     this.orbsTaken.add(o.key);
-    o.g.visible = false;
+    this.orbfx.start(o);   // it disintegrates into glowing motes, some streaming into the player
     const left = this.orbsLeft();
     this.g.audio.play('chimes', { vol: 0.7 });
     this.g.audio.play('blip', { vol: 0.35, rate: 1 + (4 - left) * 0.08 });
     this.g.ui.toast(left ? `Light orb  ·  ${4 - left} / 4` : `All four orbs. The ${this.beacons[this.day - 1].label} is waiting.`);
-    this.g.ui.flash(0.25);
+    this.g.ui.flash(0.12);
     log.event('orb', { key: o.key, left });
     this.g.save();
   }
