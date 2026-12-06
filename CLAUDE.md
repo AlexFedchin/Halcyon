@@ -17,6 +17,7 @@
 - Earlier changes (performance pass, Frutiger Aero look): the "Halcyon changelog" page,
   https://claude.ai/artifact/7FcoeqCvDUv7boerxTxsEF (source in `docs/changelog/`; no longer updated).
 - 03 Continuous railings and interiors: https://claude.ai/artifact/CJPnFuCLQbij1RwpiJMFi4 (`docs/changes/03-railings-interiors/`)
+- 04 F8 report comment box: https://claude.ai/artifact/4XXxMAWXR5RbedN2R2ARwm (`docs/changes/04-f8-comment/`)
 
 ## Workflow
 - Screenshot tour: `npx electron tools/smoke.js [names]` → `tools/out/*.png`; contact sheets with `python tools/sheet.py`.
