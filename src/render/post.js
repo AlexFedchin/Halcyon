@@ -138,8 +138,13 @@ const GradeShader = {
       col *= mix(vec3(1.0), vec3(1.06, 1.0, 0.9), uWarm);
       // late days: sickly green-grey shadows
       col = mix(col, col * vec3(0.92, 1.0, 0.94), uDecay * (1.0 - l));
-      // night: cool blue shadows
-      col = mix(col, col * vec3(0.85, 0.95, 1.15), uNight * 0.5);
+      // night: the eye loses colour in the dark (scotopic vision): desaturate toward a cool grey-blue
+      // and lift the deepest shadows a touch, so the night reads soft rather than high-contrast
+      {
+        float ln = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        col = mix(col, vec3(ln) * vec3(0.82, 0.92, 1.12), uNight * 0.45);
+        col += vec3(0.006, 0.009, 0.016) * uNight * (1.0 - smoothstep(0.0, 0.2, ln));
+      }
       if (uUnderwater > 0.001) col = mix(col, vec3(0.05, 0.35, 0.45) * (0.4 + l), uUnderwater * 0.55);
 
       // vignette (fear tightens it and pulses with the heartbeat)
@@ -150,7 +155,9 @@ const GradeShader = {
 
       // grain (stronger in the dark and when afraid)
       float n = hash(uv * uRes + fract(uTime * 7.31) * 100.0) - 0.5;
-      col += n * (uGrain + uFear * 0.05 + uDecay * 0.02) * (1.2 - l);
+      col += n * (uGrain + uFear * 0.04 + uDecay * 0.015) * (1.0 - l) * 0.8;
+      // 8-bit dither (half a code value) so dark gradients don't band: invisible, unlike grain
+      col += (hash(uv * uRes + 17.0) - 0.5) / 255.0;
       if (g > 0.001) {
         float sl = sin(uv.y * uRes.y * 1.5 + uTime * 40.0) * 0.5 + 0.5;
         col = mix(col, col * (0.85 + 0.15 * sl), g);

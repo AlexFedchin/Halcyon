@@ -172,6 +172,30 @@ export function waterMaterial(terrain, { ocean = true, flow = null, depth = 1.2,
   return mat;
 }
 
+/**
+ * The ocean's wave height at (x, z) and time t: the same Gerstner trains as the vertex shader
+ * (wind from shared.uWind, flattened in shallow water and far from the camera), so floating
+ * things ride the waves the player sees.
+ */
+export function oceanHeight(x, z, t, terrain, cam) {
+  const th = terrain.height(x, z);
+  const depthK = smoothstepJS(0.4, 5.0, WORLD.sea - th);
+  const distK = 1 - smoothstepJS(120, 420, Math.hypot(x - cam.x, z - cam.z));
+  const amp = depthK * distK;
+  if (amp <= 0) return 0;
+  const w = shared.uWind.value;
+  let wx = w.x + 1e-3, wz = w.y + 1e-3;
+  const l = Math.hypot(wx, wz); wx /= l; wz /= l;
+  const trains = [[wx, wz, 17.0, 0.22], [wx * 0.8 - wz * 0.6, wx * 0.6 + wz * 0.8, 9.5, 0.12], [wx * 0.85 + wz * 0.53, -wx * 0.53 + wz * 0.85, 5.3, 0.06], [-wz, wx, 3.1, 0.03]];
+  let y = 0;
+  for (const [dx, dz, L, A] of trains) {
+    const k = 6.2831853 / L, om = Math.sqrt(9.8 * k);
+    y += A * amp * Math.sin(k * (dx * x + dz * z) - om * t);
+  }
+  return y;
+}
+function smoothstepJS(a, b, x) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+
 /** Radial grid for the sea: dense around its centre (kept under the camera), sparse to the horizon. */
 function oceanGrid(segs = 192, rings = 150, maxR = 9000) {
   const pos = [0, 0, 0], idx = [];
@@ -223,9 +247,11 @@ export function buildCreek(terrain, line = CREEK, { width = 4.2, lift = 0.45, na
     const p = pts[k], q = pts[Math.min(k + 1, pts.length - 1)], o = pts[Math.max(k - 1, 0)];
     const dir = new THREE.Vector2().subVectors(q, o).normalize();
     const nrm = new THREE.Vector2(-dir.y, dir.x);
-    // water surface: a little above the bed, never flowing uphill
+    // water surface: a little above the bed. The carved channel (terrainGen) already runs downhill;
+    // holding the level from upstream ("never uphill") buried the water where the bed rose again,
+    // and it resurfaced as a flat sheet cutting across the bed. A tiny rise is allowed instead.
     let y = terrain.height(p.x, p.y) + lift;
-    y = Math.min(y, lastY);
+    y = Math.min(y, lastY + 0.06);
     lastY = y;
     const atSea = y < WORLD.sea + 0.05;
     if (atSea) y = WORLD.sea + 0.03;   // the last row meets the sea (or lagoon) surface, then stop
@@ -242,7 +268,7 @@ export function buildCreek(terrain, line = CREEK, { width = 4.2, lift = 0.45, na
   g.setAttribute('flowUv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   g.setIndex(idx);
-  const mat = waterMaterial(terrain, { ocean: false, flow: true, depth: 0.6, tint: { shallow: 0x7ee8d8, deep: 0x1f7f9a } });
+  const mat = waterMaterial(terrain, { ocean: false, flow: true, depth: 1.4, tint: { shallow: 0x3fa8a6, deep: 0x175a6a } });
   const m = new THREE.Mesh(g, mat);
   m.userData.noAO = true;
   m.receiveShadow = true;

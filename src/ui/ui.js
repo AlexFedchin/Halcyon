@@ -1,5 +1,6 @@
 // UI: screens (loader, menu, pause, settings, credits, journal, note, ending) and the minimal HUD.
 import * as THREE from 'three';
+import { liquidGlass } from './glass.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -13,6 +14,7 @@ export class UI {
       this.g.onAction(b.dataset.act);
     }));
     document.querySelectorAll('#ui button').forEach((b) => b.addEventListener('mouseenter', () => this.g.audio?.play('pop1', { bus: 'ui', vol: 0.15, rate: 1.4 })));
+    liquidGlass('.menu-card, .report-card');
     this.marker = $('marker');
     this.markerLabel = this.marker.querySelector('span');
     this._v = new THREE.Vector3();

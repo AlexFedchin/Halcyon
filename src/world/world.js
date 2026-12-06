@@ -53,6 +53,7 @@ export class World {
         { x: 158, z: 214, r: 6 }, { x: 70, z: -40, r: 18 },
         ...this.props.turbines.map((t) => ({ x: t.x, z: t.z, r: 5 })),
         ...DAYS.flatMap((D) => D.orbs.map(([x, z]) => ({ x, z, r: 3 }))),   // orbs stay in the open
+        ...(this.structs.pier?.pts || []).map(([x, , z]) => ({ x, z, r: 3.4 })),   // nothing grows on the pier (a palm stood in the middle of it)
       ];
       if (this.structs.cliff) ex.push({ x: this.structs.cliff.ex - 9, z: this.structs.cliff.zc - 16, r: 10 });
       this.flora = floraStageFix(new Flora(kinds, this.terrain, ex));
@@ -140,26 +141,29 @@ export class World {
     const sunCol = new THREE.Color().setRGB(1, 0.955, 0.86).lerp(new THREE.Color(1, 0.62, 0.35), golden);
     const sunInt = smooth(-0.02, 0.15, sun.y) * 3.3 * (1 - storm * 0.75) * (1 - set.cover * 0.35);
     const moonCol = new THREE.Color(0.55, 0.65, 1.0);
-    const moonInt = night * 0.32 * (1 - storm * 0.7) * (1 - set.decay * 0.5);
+    const moonInt = night * 0.5 * (1 - storm * 0.7) * (1 - set.decay * 0.5);
     for (const l of this.csm.lights) {
       l.color.copy(useMoon ? moonCol : sunCol);
       l.intensity = useMoon ? moonInt : sunInt;
     }
     this.sunColor = sunCol; this.sunDir = sun;
     // image-based light from the sky
-    this.scene.environmentIntensity = lerp(0.55, 0.18, night) * (1 - storm * 0.35);
+    this.scene.environmentIntensity = lerp(0.55, 0.22, night) * (1 - storm * 0.35);
     this.sky.updateEnv(this.renderer, this.scene, false, t);
     // daylight fill: soft sky from above and a warm green bounce from the lawns (no blue-grey shadows)
     const dayK = 1 - night;
     this.hemi.color.setRGB(lerp(0.35, 0.97, dayK), lerp(0.45, 0.98, dayK), lerp(0.75, 1.0, dayK));
     this.hemi.groundColor.setRGB(lerp(0.1, 0.62, dayK), lerp(0.1, 0.66, dayK), lerp(0.12, 0.34, dayK));
-    this.hemi.intensity = night * 0.25 + dayK * 1.05 * (1 - set.decay * 0.6);
+    this.hemi.intensity = night * 0.32 + dayK * 1.05 * (1 - set.decay * 0.6);
     // fog: aerial perspective by day, thick dark haze late
     const fogDay = new THREE.Color(0.58, 0.84, 1.0).lerp(new THREE.Color(1.0, 0.72, 0.5), golden * 0.6);
     const fogNight = new THREE.Color(0.02, 0.03, 0.05);
     const fc = fogDay.lerp(fogNight, night);
     const grey = (fc.r + fc.g + fc.b) / 3;
     fc.lerp(new THREE.Color(grey, grey * 1.02, grey * 0.98), set.decay * 0.7);
+    // under storm clouds the haze is as dark as the sky behind it (it stayed day-bright: the whole
+    // distance turned white against a charcoal sky)
+    fc.multiplyScalar(1 - storm * 0.58 - set.cover * 0.1);
     this.scene.fog.color.copy(fc);
     this.scene.fog.density = (0.00035 + set.decay * 0.0022 + night * 0.004 * (0.3 + set.decay)) * set.fog * (1 + storm * 0.6);
     // wind
@@ -167,6 +171,7 @@ export class World {
     shared.uWind.value.set(Math.cos(t * 0.03) * 1.0, Math.sin(t * 0.021) * 0.6 + 0.3);
     shared.uNight.value = night;
     shared.uDecay.value = set.decay;
+    this.sunLight = sunInt / 3.3;   // 0..1: how much direct sun there is (grass translucency uses it)
     return { sun, night, golden, storm, sunInt };
   }
 
@@ -175,8 +180,10 @@ export class World {
     this.terrain.update(cam, this.q.lod);
     this.ocean.position.set(Math.round(cam.x / 8) * 8, WORLD.sea, Math.round(cam.z / 8) * 8);   // the wave grid stays dense under the player
     this.flora.update(cam, this.camera);
-    for (const g of this.grass) g.update(cam, this.sunDir || new THREE.Vector3(0, 1, 0), this.sunColor || new THREE.Color(1, 1, 1));
-    updateProps(this.props, dt, t, env.decay, env.day);
+    const sc = this._sc || (this._sc = new THREE.Color());
+    sc.copy(this.sunColor || sc.set(1, 1, 1)).multiplyScalar(this.sunLight ?? 1);   // no sun, no glow through the blades at night
+    for (const g of this.grass) g.update(cam, this.sunDir || new THREE.Vector3(0, 1, 0), sc, this.camera);
+    updateProps(this.props, dt, t, env.decay, env.day, cam);
     this.fx.update(dt, t, { ...env, cam });
     for (const f of this.fountains) f.update(dt, env.decay < 0.95 && Math.hypot(cam.x - f.f.x, cam.z - f.f.z) < 400);
     this.bubbles.update(dt, t, { ...env, cam, camera: this.camera, sunDir: this.sunDir, onGrass: true });

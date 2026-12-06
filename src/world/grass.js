@@ -73,6 +73,7 @@ export class GrassLayer {
       uInner: { value: o.inner }, uOuter: { value: o.outer },
       uBlade: { value: new THREE.Vector2(o.w, o.h) },
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
+      uFwd: { value: new THREE.Vector2(0, -1) }, uCosView: { value: -1 },
     };
     const flowers = !!o.flowers;
     addHook(mat, flowers ? 'flowers' : 'grass' + o.S, (shader) => {
@@ -85,13 +86,21 @@ export class GrassLayer {
           uniform sampler2D tHeight; uniform sampler2D tSplat; uniform float uSize; uniform float uS; uniform vec2 uCam;
           uniform float uInner; uniform float uOuter; uniform vec2 uBlade; uniform float uTime; uniform vec2 uWind;
           uniform float uWindStrength; uniform float uDecay; uniform vec3 uPlayer;
+          uniform vec2 uFwd; uniform float uCosView;
           varying vec3 vGCol; varying float vTip; varying vec2 vFUv; varying float vKind;
           ${GLSL_NOISE}`)
         .replace('#include <beginnormal_vertex>', `
           vec2 wp = aOffset + uS * floor((uCam - aOffset) / uS + 0.5);
           // blades outside this layer's ring skip every texture read (most of a wide layer's square)
           float dist = length(wp - uCam);
-          float fade = smoothstep(uOuter, uOuter * 0.82, dist) * smoothstep(uInner * 0.8, uInner, dist);
+          // the layer thins out over a wide band by dropping blades one by one (each has its own
+          // threshold), instead of shrinking them all in a narrow ring: no visible edge where the
+          // dense grass ends
+          float fadeOut = smoothstep(uOuter, uOuter * 0.55, dist), fadeIn = smoothstep(uInner * 0.6, uInner, dist);
+          float keep = fract(aRand.w * 7.31 + aRand.y * 3.17);
+          float fade = step(keep, fadeOut) * step(keep, fadeIn) * (0.75 + 0.25 * min(fadeOut, fadeIn));
+          // blades outside the view (behind or beside the camera) skip all work
+          if (dist > 4.0 && dot((wp - uCam) / dist, uFwd) < uCosView) fade = 0.0;
           vec2 suv = (wp + uSize * 0.5) / uSize;
           float th = 0.0, mask = 0.0, patchN = 0.5;
           vec3 gN = vec3(0.0, 1.0, 0.0);
@@ -130,10 +139,17 @@ export class GrassLayer {
             vec3 p = vec3(position.x * W ${flowers ? '* (aKind > 0.5 ? 0.09 + aRand.z * 0.05 : 1.0)' : ''}, t * H, ${flowers ? 'position.z * (aKind > 0.5 ? 0.09 + aRand.z * 0.05 : 1.0)' : '0.0'});
             p.xz = mat2(ca, -sa, sa, ca) * p.xz;
             // natural lean + wind (gusts travel across the field)
-            float gust = hNoise(wp * 0.04 - uWind * uTime * 0.35) ;
-            float sway = sin(uTime * 2.2 + wp.x * 0.35 + wp.y * 0.27 + aRand.w * 6.0) * 0.18;
+            // wind: gusts are bands that sweep across the field downwind (long across the wind, short
+            // along it), wandering paths of moving grass with calm lanes between them
+            vec2 wd = normalize(uWind + vec2(1e-4));
+            vec2 wq = vec2(dot(wp, wd), dot(wp, vec2(-wd.y, wd.x)));
+            float front = hNoise(vec2(wq.x * 0.045 - uTime * 0.55, wq.y * 0.012 + 3.0));
+            float lane = hNoise(vec2(wq.x * 0.008 - uTime * 0.05, wq.y * 0.03 + 11.0));
+            float gust = smoothstep(0.5, 0.85, front) * smoothstep(0.25, 0.65, lane);
+            float calm = 0.25 + 0.75 * gust;
+            float sway = sin(uTime * (1.6 + gust * 1.6) + wq.x * 0.5 + aRand.w * 6.0) * 0.16 * calm;
             vec2 bend = vec2(cos(aRand.x * 1.7), sin(aRand.x * 1.7)) * (0.15 + aRand.w * 0.25) * mix(1.0, 1.8, uDecay);
-            bend += uWind * uWindStrength * (0.35 + gust * 1.1) + sway * uWindStrength;
+            bend += uWind * uWindStrength * (0.22 + gust * 1.5) + wd * sway * uWindStrength;
             // the player pushes grass aside
             vec2 toP = wp - uPlayer.xz;
             float pd = length(toP);
@@ -193,24 +209,40 @@ export class GrassLayer {
     this.mesh.name = o.flowers ? 'flowers' : 'grass';
   }
 
-  update(cam, sunDir, sunCol) {
+  update(cam, sunDir, sunCol, camera) {
     this.u.uCam.value.set(cam.x, cam.z);
     this.u.uSunDir.value.copy(sunDir);
     this.u.uSunCol.value.copy(sunCol);
+    if (camera) {
+      // horizontal view cone (+ a margin, wider when looking down) for the vertex early-out
+      const d = camera.getWorldDirection(_d);
+      const hl = Math.hypot(d.x, d.z);
+      const halfH = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect);
+      const pitch = Math.abs(Math.atan2(d.y, hl));
+      const a = halfH + 0.3 + pitch * 1.4;
+      if (hl < 1e-3 || a >= Math.PI) this.u.uCosView.value = -2;
+      else { this.u.uFwd.value.set(d.x / hl, d.z / hl); this.u.uCosView.value = Math.cos(a); }
+    }
   }
 }
+
+const _d = new THREE.Vector3();
 
 export function buildGrass(terrain, quality) {
   const q = quality.grass; // 0..3
   const layers = [];
   if (q <= 0) return layers;
-  const near = [0, 70000, 150000, 240000][q];
-  const far = [0, 40000, 70000, 110000][q];
-  layers.push(new GrassLayer(terrain, { S: 56, count: near, inner: 0, outer: 27, w: 0.07, h: 0.55, seed: 3 }));
-  layers.push(new GrassLayer(terrain, { S: 150, count: far, inner: 22, outer: 72, w: 0.16, h: 0.62, segments: 3, seed: 5 }));
+  // Overlapping layers whose density falls off gradually with distance while the blades get
+  // wider; each fades over a long band into the next. Blades outside the view are skipped in the
+  // vertex shader, which pays for denser and farther grass than before.
+  const near = [0, 90000, 180000, 280000][q];
+  const mid = [0, 50000, 110000, 170000][q];
+  layers.push(new GrassLayer(terrain, { S: 64, count: near, inner: 0, outer: 32, w: 0.07, h: 0.55, seed: 3 }));
+  layers.push(new GrassLayer(terrain, { S: 150, count: mid, inner: 22, outer: 75, w: 0.13, h: 0.6, segments: 3, seed: 5 }));
   layers.push(new GrassLayer(terrain, { S: 110, count: [0, 8000, 14000, 20000][q], inner: 0, outer: 52, w: 1, h: 0.42, flowers: true, seed: 9 }));
-  // distant ring out to ~200 m: wide single-triangle blades, sparse; with the terrain's grass tint
-  // beneath, the field no longer ends in a circle around the player
-  layers.push(new GrassLayer(terrain, { S: 420, count: [0, 0, 70000, 120000][q], inner: 64, outer: 200, w: 0.34, h: 0.7, segments: 1, seed: 7 }));
+  // far: wide blades out to ~150 m, then a sparse distant ring to ~260 m; with the terrain's grass
+  // tint beneath, the field has no edge around the player
+  layers.push(new GrassLayer(terrain, { S: 300, count: [0, 30000, 90000, 140000][q], inner: 55, outer: 150, w: 0.26, h: 0.66, segments: 2, seed: 7 }));
+  layers.push(new GrassLayer(terrain, { S: 540, count: [0, 0, 60000, 100000][q], inner: 115, outer: 260, w: 0.42, h: 0.75, segments: 1, seed: 13 }));
   return layers;
 }

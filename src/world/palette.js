@@ -3,7 +3,7 @@
 // Textures are the ambientCG sets (scripts/assets/build_textures.py).
 import * as THREE from 'three';
 import { loadPBR } from '../core/assets.js';
-import { register } from '../render/materials.js';
+import { register, addHook } from '../render/materials.js';
 
 export const M = {};
 
@@ -56,7 +56,13 @@ export async function buildPalette() {
   M.tiles = pbr(tiles, { roughness: 0.9, name: 'tiles', color: 0xeef3f6 });
   M.pool = pbr(pool, { roughness: 0.8, color: 0xbfe8ff, name: 'pooltile' });
   M.concrete = pbr(concrete, { roughness: 1, name: 'concrete' });
-  M.wood = pbr(wood, { roughness: 1, name: 'wood', color: 0xe8dccb });
+  M.wood = pbr(wood, { roughness: 1, name: 'wood', color: 0xf2ece4 });
+  // the wood set is a saturated red-brown: drain most of its colour toward a weathered teak/grey
+  addHook(M.wood, 'woodDesat', (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { float wl = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        diffuseColor.rgb = min(mix(vec3(wl), diffuseColor.rgb, 0.32) * vec3(1.75, 1.62, 1.42), vec3(1.0)); }`);
+  });
   M.paving = pbr(paving, { roughness: 1, name: 'paving' });
 
   M.glass = register(new THREE.MeshPhysicalMaterial({

@@ -188,6 +188,15 @@ export class Flora {
   put(list, x, y, z, s = 1, o = {}) {
     if (!list || !list.length) return;
     const v = list[Math.floor(this.r() * list.length)];
+    if (o.ground) {
+      // stand on the lowest ground under the footprint, not the height at the centre: on a slope
+      // the downhill side of a trunk (or a dead oak's roots, or a boulder) hung in the air
+      const rock = this.K.rock.includes(v), dead = this.K.dead.includes(v);
+      const rf = rock ? Math.max(0.3, v.radius * s * 0.7) : dead ? 1.6 * s : Math.min(1.2, Math.max(0.35, v.radius * s * 0.08));
+      let m = this.t.height(x, z);
+      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; m = Math.min(m, this.t.height(x + Math.cos(a) * rf, z + Math.sin(a) * rf)); }
+      y = Math.min(y, m - 0.1) - (rock ? v.height * s * 0.12 : 0);
+    }
     if (!this.inst.has(v)) this.inst.set(v, []);
     this.inst.get(v).push({ x, y, z, ry: o.ry ?? this.r() * Math.PI * 2, s, stage: o.stage ?? 0 });
     if (o.collide) this.colliders.push({ x, y, z, r: o.collide * s, h: Math.min(v.height * s, 6) });
@@ -205,7 +214,7 @@ export class Flora {
       if (y === null) continue;
       const s = scale[0] + this.r() * (scale[1] - scale[0]);
       const kind = typeof kinds === 'function' ? kinds(x, z) : kinds;
-      this.put(kind, x, y - 0.1, z, s, { collide, stage });
+      this.put(kind, x, y - 0.1, z, s, { collide, stage, ground: true });
       placed++;
     }
     return placed;
@@ -243,7 +252,7 @@ export class Flora {
       const x = Math.cos(a) * d, z = Math.sin(a) * d;
       const y = this.okSpot(x, z, { minH: 1.4, maxSlope: 0.45 });
       if (y === null || y > 7) continue;
-      this.put(pick(K.palm, K.coconut), x, y - 0.1, z, 0.8 + this.r() * 0.4, { collide: 0.3 });
+      this.put(pick(K.palm, K.coconut), x, y - 0.1, z, 0.8 + this.r() * 0.4, { collide: 0.3, ground: true });
       this.coast = (this.coast || 0) + 1;
     }
     // ── walkway palms: alternating sides ──
@@ -258,7 +267,7 @@ export class Flora {
         const yy = this.okSpot(px, pz, { path: 0.5, maxSlope: 0.6 });
         if (yy === null) continue;
         const inGrove = Math.hypot(px - P.forest.x, pz - P.forest.z) < 220;
-        this.put(inGrove ? K.treeM : pick(K.palm, K.coconut), px, yy - 0.1, pz, 0.85 + this.r() * 0.25, { collide: 0.35 });
+        this.put(inGrove ? K.treeM : pick(K.palm, K.coconut), px, yy - 0.1, pz, 0.85 + this.r() * 0.25, { collide: 0.35, ground: true });
       }
     }
     // ── everywhere else: light sprinkling of trees, bushes, flowers ──
@@ -330,6 +339,9 @@ export class Flora {
         const make = (geo, cast) => {
           const im = new THREE.InstancedMesh(geo, part.material, n);
           im.count = 0; im.frustumCulled = false; im.castShadow = cast; im.receiveShadow = true;
+          // alpha-tested cards (leaves, twigs) stay out of the AO pass: it draws them as solid quads,
+          // which showed as grey planes around the dead oaks' branches
+          if (part.material.alphaTest > 0) im.userData.noAO = true;
           this.group.add(im);
           return im;
         };
@@ -373,7 +385,7 @@ export class Flora {
       }
     }
     list.forEach((it) => {
-      const v = this.put(this.K.dead, it.x, it.y, it.z, 0.9 + it.h, { ry: it.ry });
+      const v = this.put(this.K.dead, it.x, it.y, it.z, 0.9 + it.h, { ry: it.ry, ground: true });
       if (!v) return;
       const arr = this.inst.get(v);
       const rec = arr[arr.length - 1];

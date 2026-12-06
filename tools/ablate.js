@@ -8,8 +8,9 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 let win; const ipc = registerIpc({ ipcMain, app, getWindow: () => win });
 app.whenReady().then(async () => {
   protocol.handle('app', (req) => net.fetch(pathToFileURL(path.join(__dirname, '..', 'app', decodeURIComponent(new URL(req.url).pathname))).toString()));
-  win = new BrowserWindow({ width: 1920, height: 1080, show: true, x: 0, y: 0, webPreferences: { preload: path.join(__dirname, '..', 'electron', 'preload.js'), backgroundThrottling: false } });
+  win = new BrowserWindow({ width: 1920, height: 1080, show: false, x: 0, y: 0, webPreferences: { preload: path.join(__dirname, '..', 'electron', 'preload.js'), backgroundThrottling: false, offscreen: true } });
   win.webContents.setAudioMuted(true);
+  win.webContents.setFrameRate(240);   // headless: offscreen, muted
   await win.loadURL('app://halcyon/index.html?test&quality=' + (process.argv[2] || 'high'));
   for (let i = 0; i < 400; i++) { if (await win.webContents.executeJavaScript('!!window.__H').catch(() => false)) break; await new Promise((r) => setTimeout(r, 250)); }
   const res = await win.webContents.executeJavaScript(`(async () => {

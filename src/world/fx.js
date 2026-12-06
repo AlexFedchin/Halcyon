@@ -277,6 +277,7 @@ export class FX {
     for (let i = 0; i < n; i++) {
       const L = new THREE.PointLight(0xffffff, 0, 18, 2);
       L.castShadow = false;
+      L.userData = { lamp: null, target: 0 };
       this.scene.add(L);
       this.lightPool.push(L);
     }
@@ -345,24 +346,28 @@ export class FX {
       });
       this.bubbles.instanceMatrix.needsUpdate = true;
     }
-    // fireflies: early nights only, near the player, never in the storm
+    // fireflies: early nights only, never in the storm. Each one has a fixed home in the world: the
+    // 80 m tile of seeds repeats across the island (wrapped around the camera like the rain), so
+    // they stay put as you walk instead of travelling with you
     {
       const ffA = env.night * Math.max(0, 1 - env.decay * 2.5) * (1 - env.storm);
       this.fireflies.material.opacity = ffA;
       if (ffA > 0.01) {
+        const T = 80;
         this.ffSeed.forEach((f, i) => {
-          const x = cam.x + ((f.x - cam.x * 0.0) % 80), z = cam.z + ((f.z) % 80);
-          const wx = cam.x + f.x + Math.sin(t * 0.3 + f.ph) * 2, wz = cam.z + f.z + Math.cos(t * 0.27 + f.ph) * 2;
+          const hx = cam.x + (((f.x - cam.x) % T) + T * 1.5) % T - T / 2;
+          const hz = cam.z + (((f.z - cam.z) % T) + T * 1.5) % T - T / 2;
+          const wx = hx + Math.sin(t * 0.3 + f.ph) * 2, wz = hz + Math.cos(t * 0.27 + f.ph) * 2;
           const blink = Math.max(0, Math.sin(t * 1.7 + f.ph * 3));
           this.ffPos[i * 3] = wx; this.ffPos[i * 3 + 2] = wz;
-          const near = (wx - cam.x) ** 2 + (wz - cam.z) ** 2 < 16;
+          const near = (wx - cam.x) ** 2 + (wz - cam.z) ** 2 < 2.25;
           this.ffPos[i * 3 + 1] = blink > 0.2 && !near ? this.t.height(wx, wz) + f.h + Math.sin(t + f.ph) * 0.3 : -999;
-          void x; void z;
         });
         this.fireflies.geometry.attributes.position.needsUpdate = true;
       }
     }
-    // rain
+    // rain: drops are anchored in the world on all three axes (they used to rise and fall with the
+    // camera when you jumped or climbed)
     {
       const a = env.storm;
       this.rain.material.opacity = a * 0.45;
@@ -373,7 +378,7 @@ export class FX {
         for (let i = 0; i < this.rainN; i++) {
           const x = cam.x + ((this.rainSeed[i * 3] - cam.x) % 70 + 105) % 70 - 35;
           const z = cam.z + ((this.rainSeed[i * 3 + 2] - cam.z) % 70 + 105) % 70 - 35;
-          const y = cam.y + 20 - ((this.rainSeed[i * 3 + 1] + fall) % 40);
+          const y = cam.y + ((this.rainSeed[i * 3 + 1] - fall - cam.y) % 40 + 60) % 40 - 20;
           pos[i * 6] = x; pos[i * 6 + 1] = y; pos[i * 6 + 2] = z;
           pos[i * 6 + 3] = x + 0.05; pos[i * 6 + 4] = y - 0.7; pos[i * 6 + 5] = z + 0.03;
         }
@@ -396,22 +401,46 @@ export class FX {
         }
         l.on = on * (l.always ? Math.max(lit, env.night > 0.3 ? 1 : 0) : lit);
         c.set(l.color || 0xffffff);
-        if (l.globe >= 0) { const k = l.on * 7; G[l.globe * 3] = c.r * k; G[l.globe * 3 + 1] = c.g * k; G[l.globe * 3 + 2] = c.b * k; }
-        if (LED && l.led !== undefined) { const k = l.on * 5; LED[l.led * 3] = c.r * k; LED[l.led * 3 + 1] = c.g * k; LED[l.led * 3 + 2] = c.b * k; }
+        if (l.globe >= 0) { const k = l.on * 2.6; G[l.globe * 3] = c.r * k; G[l.globe * 3 + 1] = c.g * k; G[l.globe * 3 + 2] = c.b * k; }
+        if (LED && l.led !== undefined) { const k = l.on * 3; LED[l.led * 3] = c.r * k; LED[l.led * 3 + 1] = c.g * k; LED[l.led * 3 + 2] = c.b * k; }
       }
       this.globeGlow.needsUpdate = true;
       if (this.ledGlow) this.ledGlow.needsUpdate = true;
-      // assign the light pool
-      const near = this.lamps.filter((l) => l.on > 0.05).map((l) => ({ l, d: (l.x - cam.x) ** 2 + (l.z - cam.z) ** 2 })).sort((a, b) => a.d - b.d);
-      this.lightPool.forEach((L, i) => {
-        const n = near[i];
-        if (!n || n.d > 90 * 90) { L.intensity = 0; return; }
-        L.position.set(n.l.x, n.l.y - 0.3, n.l.z);
-        L.color.set(n.l.color || 0xffffff);
-        const fade = 1 - Math.sqrt(n.d) / 90;
-        L.intensity = (n.l.small ? 6 : n.l.kind === 'lodge' ? 14 : 22) * n.l.on * Math.min(1, fade * 2);
-        L.distance = n.l.small ? 9 : n.l.kind === 'lodge' ? 10 : 20;
-      });
+      // the light pool: the nearest lamps get real lights. Assignments are sticky and every light
+      // fades in and out (they used to jump between lamps every frame as you walked: the flicker).
+      // Lamps inside a room only light while you are in that room: point lights have no shadows,
+      // so an interior light used to shine through the walls onto the lawn outside.
+      const inZone = (z) => !z || (cam.y > z.y0 - 1 && cam.y < z.y1 + 1 && (z.r ? (cam.x - z.x) ** 2 + (cam.z - z.z) ** 2 < z.r * z.r : Math.abs(cam.x - z.x) < z.hx && Math.abs(cam.z - z.z) < z.hz));
+      const R2 = 90 * 90;
+      const cand = [];
+      for (const l of this.lamps) {
+        if (l.on <= 0.05 || !inZone(l.zone)) continue;
+        const d = (l.x - cam.x) ** 2 + (l.z - cam.z) ** 2;
+        if (d > R2) continue;
+        cand.push({ l, s: d * (l.light ? 0.6 : 1), d });   // a lamp that already has a light keeps it
+      }
+      cand.sort((a, b) => a.s - b.s);
+      const want = new Set(cand.slice(0, this.lightPool.length).map((c) => c.l));
+      const k = Math.min(1, dt * 5);
+      for (const L of this.lightPool) {
+        const l = L.userData.lamp;
+        if (l && !want.has(l)) L.userData.target = 0;     // fade out, then free it
+        if (l && want.has(l)) {
+          const d = Math.sqrt((l.x - cam.x) ** 2 + (l.z - cam.z) ** 2);
+          L.userData.target = (l.small ? 6 : l.kind === 'lodge' ? 10 : l.kind === 'interior' ? 8 : 16) * l.on * Math.min(1, (1 - d / 90) * 2);
+        }
+        L.intensity += (L.userData.target - L.intensity) * k;
+        if (l && L.userData.target === 0 && L.intensity < 0.05) { L.intensity = 0; l.light = null; L.userData.lamp = null; }
+      }
+      for (const l of want) {
+        if (l.light) continue;
+        const L = this.lightPool.find((x) => !x.userData.lamp);
+        if (!L) break;
+        L.userData.lamp = l; l.light = L; L.intensity = 0; L.userData.target = 0;
+        L.position.set(l.x, l.y - (l.fixture === 'post' || l.globe < 0 ? 0.3 : 0.7), l.z);   // under a pendant, not inside its shade
+        L.color.set(l.color || 0xffffff);
+        L.distance = l.small ? 9 : l.kind === 'lodge' || l.kind === 'interior' ? 9 : 18;
+      }
     }
   }
 }

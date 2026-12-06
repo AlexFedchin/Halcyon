@@ -8,6 +8,7 @@ import { polyDist } from './terrainGen.js';
 import { rng } from '../core/noise.js';
 import { M } from './palette.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { oceanHeight } from './water.js';
 
 function instance(v, items, parent, { cast = true } = {}) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), p = new THREE.Vector3();
@@ -30,7 +31,7 @@ export async function buildProps(ctx, structs) {
   group.name = 'props';
   scene.add(group);
   const r = rng(77);
-  const out = { lamps: [], turbines: [], boats: [], train: null, mixers: [], signs: [] };
+  const out = { lamps: [], turbines: [], boats: [], train: null, mixers: [], signs: [], terrain };
 
   const [lightG, benchG, chairG, monsteraG, turbineG, boatG, trainG] = await Promise.all(
     ['streetlight', 'bench', 'deckchair', 'monstera', 'turbine', 'sailboat', 'monorail'].map(loadGLB));
@@ -137,10 +138,11 @@ export async function buildProps(ctx, structs) {
   for (const [bx, bz, ry] of [[205, 330, 0.4], [270, 280, 2.2], [345, 410, 1.1], [520, 300, -0.5], [-560, 120, 2.6]]) {
     const b = boatV.clone(true);
     b.position.set(bx, -0.6, bz);
+    b.rotation.order = 'YXZ';   // yaw, then pitch and roll on the waves
     b.rotation.y = ry;
     b.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     group.add(b);
-    out.boats.push({ obj: b, phase: r() * 10, x: bx, z: bz, ry });
+    out.boats.push({ obj: b, phase: r() * 10, x: bx, z: bz, ry, h: 0, pitch: 0, roll: 0 });
   }
 
   // ── the monorail train: two cars ──
@@ -209,6 +211,16 @@ function makeSign(s, parent) {
   screen.position.z = 0.045;
   const g = new THREE.Group();
   g.add(frame, screen);
+  // a free-standing sign gets two posts down to the ground (it used to float)
+  if (s.ground !== undefined) {
+    const len = s.y - s.h / 2 - s.ground + 0.05;
+    for (const sx of [-s.w * 0.36, s.w * 0.36]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, len, 12), M.chrome);
+      post.position.set(sx, -s.h / 2 - len / 2 + 0.02, -0.02);
+      post.castShadow = true;
+      g.add(post);
+    }
+  }
   g.position.set(s.x, s.y, s.z);
   g.rotation.y = s.ry || 0;
   frame.castShadow = true;
@@ -260,7 +272,7 @@ export function drawSign(sign, day, glitch = 0) {
   sign.tex.needsUpdate = true;
 }
 
-export function updateProps(props, dt, t, decay, day) {
+export function updateProps(props, dt, t, decay, day, cam) {
   for (const tb of props.turbines) {
     if (!tb.pivot) continue;
     // turbines slow and stall as Halcyon fails; on the last day they turn backwards
@@ -268,10 +280,23 @@ export function updateProps(props, dt, t, decay, day) {
     tb.cur = (tb.cur ?? target) + (target - (tb.cur ?? target)) * Math.min(1, dt * 0.2);
     tb.pivot.quaternion.premultiply(tb.q.setFromAxisAngle(tb.axis, tb.cur * dt));
   }
+  // sailboats ride the ocean's waves: heave from the mean of four hull points, pitch and roll from
+  // their differences (smoothed: a hull doesn't follow every ripple)
   for (const b of props.boats) {
-    b.obj.position.y = -0.6 + Math.sin(t * 0.8 + b.phase) * 0.18;
-    b.obj.rotation.z = Math.sin(t * 0.6 + b.phase) * 0.04;
-    b.obj.rotation.x = Math.sin(t * 0.7 + b.phase * 1.3) * 0.03;
+    if (!cam || !props.terrain) break;
+    if (Math.hypot(b.x - cam.x, b.z - cam.z) > 460) continue;
+    const c = Math.cos(b.ry), s = Math.sin(b.ry), L = 4.2, W = 1.6;
+    const H = (lx, lz) => oceanHeight(b.x + lx * c + lz * s, b.z - lx * s + lz * c, t, props.terrain, cam);
+    const fx = H(L, 0), bx = H(-L, 0), fz = H(0, L), bz = H(0, -L);
+    const heave = (fx + bx + fz + bz) / 4 + Math.sin(t * 0.5 + b.phase) * 0.04;
+    const k = Math.min(1, dt * 3);
+    b.h += (heave - b.h) * k;
+    b.roll += (Math.atan2(fx - bx, 2 * L) - b.roll) * k;
+    b.pitch += (-Math.atan2(fz - bz, 2 * L) - b.pitch) * k;
+    b.obj.position.y = -0.6 + b.h;
+    b.obj.rotation.z = b.roll + Math.sin(t * 0.6 + b.phase) * 0.012;
+    b.obj.rotation.x = b.pitch;
+    void W;
   }
   const tr = props.train;
   if (tr) {

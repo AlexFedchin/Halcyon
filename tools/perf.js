@@ -18,7 +18,7 @@ const quality = process.argv.find((a) => /^(low|medium|high|ultra)$/.test(a)) ||
 
 app.whenReady().then(async () => {
   protocol.handle('app', (req) => net.fetch(pathToFileURL(path.join(__dirname, '..', 'app', decodeURIComponent(new URL(req.url).pathname))).toString()));
-  const off = !!process.env.PERF_OFFSCREEN;
+  const off = !process.env.PERF_WINDOW;   // headless by default (offscreen, muted); PERF_WINDOW=1 for a visible window
   win = new BrowserWindow({ width: 1920, height: 1080, show: !off, x: 0, y: 0, webPreferences: { preload: path.join(__dirname, '..', 'electron', 'preload.js'), backgroundThrottling: false, offscreen: off } });
   if (off) win.webContents.setFrameRate(240);
   win.webContents.setAudioMuted(true);

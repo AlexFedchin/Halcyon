@@ -268,8 +268,16 @@ export class Interiors {
     const s = this.ctx.structs;
     this.coral = await this.loadCoral();
     this.rooms = [];
-    if (s.lodgeRoom) { this.beginRoom(s.lodgeRoom.x, s.lodgeRoom.z); this.lodge(s); }
-    for (const room of s.rooms || []) { this.beginRoom(room.x, room.z); this[room.kind](room); }
+    if (s.lodgeRoom) {
+      const L = s.lodgeRoom;
+      this.zone = { x: L.x, z: L.z, hx: L.w / 2, hz: L.d / 2, y0: L.y, y1: L.y + L.h };
+      this.beginRoom(L.x, L.z); this.lodge(s);
+    }
+    for (const room of s.rooms || []) {
+      this.zone = room.r ? { x: room.x, z: room.z, r: room.r + 0.5, y0: room.y, y1: room.y + (room.h || 4) } : null;
+      this.beginRoom(room.x, room.z); this[room.kind](room);
+    }
+    this.zone = null;
     this.room = null; this.kit.room = null;
     this.kit.build(this.group);
     this.fish.build(this.group);
@@ -294,6 +302,9 @@ export class Interiors {
     this.room = g; this.kit.room = g;
     this.rooms.push({ g, x, z });
   }
+
+  /** A light fitting of the current room: its real light only shines while you are inside. */
+  lamp(l) { this.ctx.structs.lamps.push(this.zone ? { ...l, zone: this.zone } : l); }
 
   /** Add an object to the current room (hidden with it when far away). */
   add(...objs) { (this.room || this.group).add(...objs); }
@@ -323,10 +334,23 @@ export class Interiors {
     }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3();
     const byMat = new Map();
+    // how much room a piece has where it stands: corals used to poke out through small tanks' glass
+    const room = (x, z) => {
+      if (tank.type === 'cyl') return tank.r - 0.1 - Math.hypot(x - tank.x, z - tank.z);
+      if (tank.type === 'arc') { const rr = Math.hypot(x - tank.x, z - tank.z); return Math.min(rr - tank.rIn, tank.rOut - rr) - 0.08; }
+      const c = Math.cos(tank.ry || 0), s = Math.sin(tank.ry || 0), dx = x - tank.x, dz = z - tank.z;
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      return Math.min(tank.hx - Math.abs(lx), tank.hz - Math.abs(lz)) - 0.08;
+    };
+    const maxH = (tank.y1 - tank.y0) * 0.6;
     list.forEach(([x, y, z], i) => {
       const pool = i % 5 === 0 ? this.coral.pieces : this.coral.soft;
       const v = pool[Math.floor(this.r() * pool.length)];
-      const s = 0.8 + this.r() * 0.9;
+      let s = 0.8 + this.r() * 0.9;
+      if (!v.fit) { const b = new THREE.Box3(); for (const p of v.parts) { p.geometry.computeBoundingBox(); b.union(p.geometry.boundingBox); } v.fit = { r: Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z, 0.01), h: Math.max(b.max.y, 0.01) }; }
+      const free = room(x, z);
+      if (free < 0.08) return;
+      s = Math.min(s, free / v.fit.r, maxH / v.fit.h);
       for (const p of v.parts) {
         let g = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry.clone();
         g.applyMatrix4(m4.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, this.r() * TAU), sc.setScalar(s)));
@@ -357,7 +381,7 @@ export class Interiors {
     this.add(water, glass);
     this.ctx.collision.addCylinder(x, y0, z, r + 0.05, y1 - y0, 20);
     this.reef({ type: 'cyl', x, z, y0: y0 + 0.45, y1: y1 - 0.4, r, fish });
-    this.ctx.structs.lamps.push({ x, y: y1 - 0.6, z, kind: 'interior', color: 0x6fe8ff, always: true });
+    this.lamp({ x, y: y1 - 0.6, z, kind: 'interior', color: 0x6fe8ff, always: true });
   }
 
   /** Curved wall aquarium between rIn and rOut over angles a0..a1, around (x, z). */
@@ -387,6 +411,24 @@ export class Interiors {
     this.add(back, water, front);
     // light strip along the top
     B.add(arc(rIn - 0.04, y1 - 0.45, 0.06), M.lightAqua, null, { collide: false, uv: false });
+    // closed ends (the water used to stop in the open air): a glass end pane with the water behind
+    // it, white plinth and lintel ends, and a slim white frame at the back corner
+    for (const a of [a0, a1]) {
+      const rm = (rIn + rOut) / 2, len = rOut - rIn;
+      const at = (r) => [x + Math.cos(a) * r, z + Math.sin(a) * r];
+      const [cx, cz] = at(rm);
+      B.box(M.white, cx, y0 + 0.275, cz, len + 0.04, 0.55, 0.12, { ry: -a, uv: 3 });
+      B.box(M.white, cx, y1 - 0.2, cz, len + 0.04, 0.4, 0.12, { ry: -a, uv: 3, collide: false });
+      const [fx, fz] = at(rOut - 0.04);
+      B.box(M.white, fx, y0 + h / 2, fz, 0.1, h, 0.14, { ry: -a, collide: false });
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.1, h - 0.95), M.glass);
+      pane.position.set(cx, y0 + 0.55 + (h - 0.95) / 2, cz); pane.rotation.y = -a; pane.userData.noAO = true; pane.renderOrder = 3;
+      const wpane = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.12, h - 0.98), this.water);
+      const inward = a === a0 ? 1 : -1;   // the water sits just inside the pane
+      wpane.position.set(cx - Math.sin(a) * 0.03 * inward, y0 + 0.57 + (h - 0.98) / 2, cz + Math.cos(a) * 0.03 * inward); wpane.rotation.y = -a; wpane.userData.noAO = true; wpane.renderOrder = 2;
+      this.add(wpane, pane);
+      this.ctx.collision.addBox(cx, y0 + h / 2, cz, len, h, 0.2, -a);
+    }
     // collision: a band of boxes along the front glass
     for (let i = 0; i < 24; i++) {
       const t = a0 + (a1 - a0) * (i + 0.5) / 24;
@@ -395,7 +437,7 @@ export class Interiors {
     }
     this.reef({ type: 'arc', x, z, rIn, rOut, a0, a1, y0: y0 + 0.55, y1: y1 - 0.45, fish });
     const mid = (a0 + a1) / 2;
-    this.ctx.structs.lamps.push({ x: x + Math.cos(mid) * (rIn + 0.6), y: y1 - 0.7, z: z + Math.sin(mid) * (rIn + 0.6), kind: 'interior', color: 0x6fe8ff, always: true });
+    this.lamp({ x: x + Math.cos(mid) * (rIn + 0.6), y: y1 - 0.7, z: z + Math.sin(mid) * (rIn + 0.6), kind: 'interior', color: 0x6fe8ff, always: true });
   }
 
   /** Recessed round ceiling lights and a light-cove ring. */
@@ -486,8 +528,8 @@ export class Interiors {
     this.ceiling(x - 5.5, z - 1.0, y + L.h, 2.6, 4, false);
     this.panel = true;
     B.add(new THREE.PlaneGeometry(L.w - 0.4, L.d - 0.4).rotateX(Math.PI / 2).translate(x, y + L.h - 0.003, z), M.ceilingPanel, null, { collide: false, uv: false });
-    s.lamps.push({ x: x + 2, y: y + L.h - 0.4, z: z + 0.5, kind: 'lodge', color: 0xfff1dc, always: true });
-    s.lamps.push({ x: x - 5.4, y: y + L.h - 0.4, z: z - 1, kind: 'lodge', color: 0xffe6c8, always: true });
+    this.lamp({ x: x + 2, y: y + L.h - 0.4, z: z + 0.5, kind: 'lodge', color: 0xfff1dc, always: true });
+    this.lamp({ x: x - 5.4, y: y + L.h - 0.4, z: z - 1, kind: 'lodge', color: 0xffe6c8, always: true });
     // the bed is where each day ends
     s.interact.push({ kind: 'bed', x: x - 5.6, y: y + 0.6, z: z - 1.5, r: 2.4 });
   }
@@ -510,7 +552,7 @@ export class Interiors {
     B.box(M.lightAqua, x, y1 - 0.42, z, w, 0.04, d - 0.1, { ry, collide: false, uv: false });
     this.ctx.collision.addBox(x, (y0 + y1) / 2, z, w + 0.4, h, d + 0.3, ry);
     this.reef({ type: 'box', x, z, y0: y0 + 0.6, y1: y1 - 0.45, hx: w / 2, hz: d / 2, ry, fish });
-    this.ctx.structs.lamps.push({ x, y: y1 - 0.6, z, kind: 'interior', color: 0x6fe8ff, always: true });
+    this.lamp({ x, y: y1 - 0.6, z, kind: 'interior', color: 0x6fe8ff, always: true });
   }
 
   /** Skywalk tower, ground atrium around a giant cylindrical aquarium. */
@@ -536,7 +578,7 @@ export class Interiors {
     k.place('vase', x + Math.cos(da + 0.85) * (r - 1.2), y + 0.84, z + Math.sin(da + 0.85) * (r - 1.2), 0, 0.8, { collide: false });
     for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.2; k.place('pendants', x + Math.cos(a) * 6.5, y + h - 1.7, z + Math.sin(a) * 6.5, a, 1.1, { collide: false }); }
     this.spheres(x + Math.cos(da - 0.6) * 6, y, z + Math.sin(da - 0.6) * 6, 7, 1.2);
-    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; this.ctx.structs.lamps.push({ x: x + Math.cos(a) * 6, y: y + h - 0.5, z: z + Math.sin(a) * 6, kind: 'interior', color: 0xf4fbff, always: true }); }
+    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; this.lamp({ x: x + Math.cos(a) * 6, y: y + h - 0.5, z: z + Math.sin(a) * 6, kind: 'interior', color: 0xf4fbff, always: true }); }
   }
 
   /** Ground-floor aqua lounge: a curved wall aquarium wraps the far side. */
@@ -563,7 +605,7 @@ export class Interiors {
     for (let i = 0; i < 5; i++) { const a = room.door - 1.0 + i * 0.5; this.plant(x + Math.cos(a) * (r - 1.0), y, z + Math.sin(a) * (r - 1.0), 1.1); }
     k.place('omega', x + Math.cos(room.door + 0.9) * (r - 2.5), y, z + Math.sin(room.door + 0.9) * (r - 2.5), 0, 1);
     k.place('omega', x + Math.cos(room.door - 0.9) * (r - 2.5), y, z + Math.sin(room.door - 0.9) * (r - 2.5), 1, 1);
-    for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; this.ctx.structs.lamps.push({ x: x + Math.cos(a) * (r * 0.55), y: y + h - 0.5, z: z + Math.sin(a) * (r * 0.55), kind: 'interior', color: 0xf4fbff, always: true }); }
+    for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; this.lamp({ x: x + Math.cos(a) * (r * 0.55), y: y + h - 0.5, z: z + Math.sin(a) * (r * 0.55), kind: 'interior', color: 0xf4fbff, always: true }); }
   }
 
   /** Upper-level green room: glass pods, terrariums, a grass rug (reference 4). */
@@ -600,7 +642,7 @@ export class Interiors {
     }
     k.place('glassTable', x + 3.3, y, z + 3.3, 0, 0.7);
     this.spheres(x - 3, y, z + 2.5, 8, 1.6);
-    for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; this.ctx.structs.lamps.push({ x: x + Math.cos(a) * 4, y: y + h - 0.5, z: z + Math.sin(a) * 4, kind: 'interior', color: 0xd8ffe0, always: true }); }
+    for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; this.lamp({ x: x + Math.cos(a) * 4, y: y + h - 0.5, z: z + Math.sin(a) * 4, kind: 'interior', color: 0xd8ffe0, always: true }); }
   }
 
   /** Top-level sky lounge: sectional sofas facing the view, a small aquarium, a bar. */
@@ -620,7 +662,7 @@ export class Interiors {
     }
     this.cylTank(x + Math.cos(room.door + Math.PI) * 4, z + Math.sin(room.door + Math.PI) * 4, y, y + h, 0.9, 10);
     for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; k.place('pendants', x + Math.cos(a) * 5, y + h - 1.65, z + Math.sin(a) * 5, a, 1, { collide: false }); }
-    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; this.ctx.structs.lamps.push({ x: x + Math.cos(a) * 6, y: y + h - 0.5, z: z + Math.sin(a) * 6, kind: 'interior', color: 0xf4fbff, always: true }); }
+    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; this.lamp({ x: x + Math.cos(a) * 6, y: y + h - 0.5, z: z + Math.sin(a) * 6, kind: 'interior', color: 0xf4fbff, always: true }); }
   }
 
   /** The plaza's glass info pavilion. */

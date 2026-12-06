@@ -189,6 +189,39 @@ export class Builder {
     return pts;
   }
 
+  /**
+   * A flat landing at the top of a ramp: an annulus sector (rIn..rOut, angles a0..a1, ccw) at
+   * height y, railed on its outer edge and across its far end; its inner edge is left open onto
+   * the platform it serves.
+   */
+  landing(M, mat, cx, cz, rIn, rOut, a0, a1, y, o = {}) {
+    const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) * (rIn + rOut) / 2 / 0.8));
+    const mid = (rIn + rOut) / 2, pts = [];
+    for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([cx + Math.cos(a) * mid, y, cz + Math.sin(a) * mid]); }
+    this.deck(mat, pts, rOut - rIn, 0.3, o);
+    const half = (rOut - rIn) / 2 - 0.08;
+    this.railing(pts, -half, M);
+    if (o.cap !== false) this.railing([[cx + Math.cos(a1) * (rIn + 0.1), y, cz + Math.sin(a1) * (rIn + 0.1)], [cx + Math.cos(a1) * (rOut - 0.08), y, cz + Math.sin(a1) * (rOut - 0.08)]], 0, M);
+    return pts;
+  }
+
+  /** An open band (outward-facing strip) around (cx, cz) at radius r, leaving angular gaps open. */
+  band(mat, cx, cz, r, y0, y1, gaps = [], o = {}) {
+    const seg = o.seg || 72, pos = [];
+    const inGap = (a) => gaps.some(([g, h]) => Math.abs(angDiff(a, g)) < h);
+    for (let i = 0; i < seg; i++) {
+      const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
+      if (inGap((a0 + a1) / 2)) continue;
+      const p = (a, y) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
+      pos.push(...p(a0, y0), ...p(a1, y1), ...p(a1, y0), ...p(a0, y0), ...p(a0, y1), ...p(a1, y1));
+    }
+    if (!pos.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    this.add(g, mat, null, { collide: false, ...o });
+  }
+
   /** Cylindrical glass wall from y0 to y1 with angular gaps [[angle, halfWidth]] (doors). */
   glassRing(mat, cx, cz, r, y0, y1, gaps = [], o = {}) {
     const seg = o.seg || 72;

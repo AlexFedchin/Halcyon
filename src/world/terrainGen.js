@@ -122,6 +122,9 @@ export function generateTerrain(pads = []) {
     }
   }
 
+  // ── the creek's channel: a bed that only ever runs downhill, with banks ──
+  const creekCells = carveCreek(h, CREEK);
+
   // ── building pads (flattened) ──
   for (const p of pads) flatten(h, p);
 
@@ -130,7 +133,63 @@ export function generateTerrain(pads = []) {
   for (const path of PATHS) carvePath(h, splat, path, nz);
 
   paintSplat(h, splat, nz, pads);
+  // the creek bed is wet soil and stones: no grass (it grew up through the water) and no trees
+  for (const [idx, k] of creekCells) { splat[idx + 3] = Math.max(splat[idx + 3], k); splat[idx + 1] = Math.max(splat[idx + 1], k); }
   return { h, splat, N, CELL, HALF };
+}
+
+/**
+ * Cut a channel along a polyline: the bed follows the ground but never rises downstream (a running
+ * minimum, at most 3 m under the natural ground), flat for 2.5 m either side, then banks. The water
+ * ribbon (water.js) floats 0.45 m over the bed, so its edges disappear into the banks instead of
+ * hovering over the grass as flat cut-out planes. Returns splat cells to mark as creek bed.
+ */
+function carveCreek(h, line, { flat = 2.5, bank = 0.35, reach = 9, depth = 0.6 } = {}) {
+  const pts = [];
+  for (let k = 0; k < line.length - 1; k++) {
+    const [ax, az] = line[k], [bx, bz] = line[k + 1];
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az)));
+    for (let s = 0; s < n; s++) pts.push([lerp(ax, bx, s / n), lerp(az, bz, s / n)]);
+  }
+  pts.push(line[line.length - 1]);
+  const nat = pts.map(([x, z]) => sampleH(h, x, z));
+  // the lowest ground across the channel at each sample, smoothed along it
+  let ys = nat.slice();
+  for (let pass = 0; pass < 3; pass++) ys = ys.map((_, k) => { let a = 0, c = 0; for (let o = -3; o <= 3; o++) { a += ys[clamp(k + o, 0, ys.length - 1)]; c++; } return a / c; });
+  const bed = [];
+  for (let k = 0; k < ys.length; k++) {
+    let b = ys[k] - depth;
+    if (k > 0) b = Math.max(Math.min(b, bed[k - 1]), nat[k] - 3);
+    bed.push(b);
+  }
+  let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
+  for (const [x, z] of pts) { minx = Math.min(minx, x); maxx = Math.max(maxx, x); minz = Math.min(minz, z); maxz = Math.max(maxz, z); }
+  const i0 = Math.max(0, Math.floor((minx - reach + HALF) / CELL)), i1 = Math.min(N - 1, Math.ceil((maxx + reach + HALF) / CELL));
+  const j0 = Math.max(0, Math.floor((minz - reach + HALF) / CELL)), j1 = Math.min(N - 1, Math.ceil((maxz + reach + HALF) / CELL));
+  const cells = [];
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const x = -HALF + i * CELL, z = -HALF + j * CELL;
+    let best = 1e9, by = 0;
+    for (let k = 0; k < pts.length - 1; k++) {
+      const dx = pts[k][0] - x, dz = pts[k][1] - z;
+      if (dx * dx + dz * dz > (reach + 3) * (reach + 3)) continue;
+      const r = segDist(x, z, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1]);
+      if (r.d < best) { best = r.d; by = lerp(bed[k], bed[k + 1], r.t); }
+    }
+    if (best > reach) continue;
+    const target = by + Math.max(0, best - flat) * bank;
+    const w = 1 - smooth(reach * 0.7, reach, best);
+    const o = j * N + i;
+    h[o] = lerp(h[o], Math.min(h[o], target), w);
+    // where the ground beside the channel is lower than the water, raise a low bank so the water's
+    // edge always meets ground (it hovered over the grass as a flat cut-out)
+    if (best > flat && best < flat + 3.2) {
+      const bankY = by + Math.min(0.8, (best - flat) * 0.4);
+      h[o] = lerp(h[o], Math.max(h[o], bankY), 1 - smooth(flat + 2.2, flat + 3.2, best));
+    }
+    if (i < WORLD.res && j < WORLD.res && best < flat + 1.8) cells.push([(j * WORLD.res + i) * 4, Math.round(255 * (1 - smooth(flat + 0.6, flat + 1.8, best)))]);
+  }
+  return cells;
 }
 
 function sampleH(h, x, z) {

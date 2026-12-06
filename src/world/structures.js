@@ -34,6 +34,9 @@ export function getPads() {
   pads.push({ x: P.plaza.x, z: P.plaza.z, r: 46, h: P.plaza.h, fall: 14, noGrass: true });
   pads.push({ x: LODGE.x, z: LODGE.z + 2, w: 13, d: 12, h: LODGE.y, fall: 10, noGrass: true });
   pads.push({ x: 28, z: -265, w: 62, d: 48, h: SKY.base, fall: 16 });
+  // the helix tower stands west of the gardens' pad: level ground for the whole ramp (its foot and
+  // its sign hung in the air over the falling hillside)
+  pads.push({ x: SKY.towers[3].x, z: SKY.towers[3].z, r: SKY.towers[3].r + 8, h: SKY.base, fall: 10 });
   for (const t of SKY.towers) pads.push({ x: t.x, z: t.z, r: t.r + 1.5, h: SKY.base, fall: 4, noGrass: true });
   pads.push({ x: DOME.x, z: DOME.z, r: 36, h: DOME.y, fall: 14 });
   pads.push({ x: SPIRE.x, z: SPIRE.z, r: 22, h: SPIRE.y, fall: 16, noGrass: true });
@@ -235,11 +238,14 @@ function skywalk(B, out) {
   // helix around tower 3: from the ground up to L2 in two turns; meets L1 halfway
   const H = T[3];
   const rIn = ringOut(H) + 0.1, rOut = rIn + 3;
-  const a0 = Math.PI * 0.75; // start on the side facing the path from the plaza... arbitrary but open ground
+  // start angle: chosen so that the first turn passes under the two L1 bridges (at ~67 and ~349
+  // degrees) with head room; from 135 degrees the ramp met the tower 0 bridge's underside at
+  // head height and knocked the player down
+  const a0 = Math.PI * 0.86;
   const aL1 = a0 + Math.PI * 2;  // after one turn: L1
   const aL2 = a0 + Math.PI * 4;  // after two: L2
   gaps1[3].push([aL1 % TAU, 0.32]);
-  gaps2[3].push([aL2 % TAU, 0.32]);
+  gaps2[3].push([(aL2 + 0.12) % TAU, 0.44]);   // also opens onto the landing beyond the ramp's top
   const turnAngle = (i, n) => a0 + (i / n) * 2 * TAU;
   const helixPts = B.helix(M, M.deck, H.x, H.z, rIn, rOut, a0, b + 0.05, L2, 2, {
     skipInner: (i, p) => {
@@ -250,6 +256,8 @@ function skywalk(B, out) {
     },
   });
   out.helixStart = { x: helixPts[0][0], z: helixPts[0][2] };
+  // a landing at the top: the ramp used to stop dead in the air beside the ring deck
+  B.landing(M, M.deck, H.x, H.z, rIn - 0.1, rOut, aL2, aL2 + 0.42, L2);
   // ramp supports
   for (let i = 8; i < helixPts.length; i += 16) {
     const p = helixPts[i];
@@ -298,7 +306,13 @@ function skywalk(B, out) {
         collisionCylinder(B, t.x, y0, t.z, t.r, yy1 - y0 + 0.1);
       }
     }
-    for (let y = 4; y < t.h; y += 4) B.cyl(M.white, t.x, b + 0.7 + y - 0.18, t.z, t.r + 0.12, t.r + 0.12, 0.36, { seg: 48, collide: false, open: true });
+    // decorative bands every 4 m; open where they cross a doorway (one ran across the sky lounge's
+    // entrance at knee height)
+    for (let y = 4; y < t.h; y += 4) {
+      const yb = b + 0.7 + y - 0.18;
+      const room = bands.find(([y0, y1, kind]) => kind && yb + 0.36 > y0 && yb < y1);
+      B.band(M.white, t.x, t.z, t.r + 0.12, yb, yb + 0.36, room ? room[3].map(([a, h]) => [a, h + 0.04]) : [], { seg: 48 });
+    }
     // vertical aqua fins (none across a doorway)
     const allGaps = bands.flatMap(([, , kind, gaps]) => (kind ? gaps : []));
     for (let i = 0; i < 6; i++) {
@@ -312,8 +326,12 @@ function skywalk(B, out) {
     out.treeSpots.push({ x: t.x, z: t.z, y: top + 1.4, kind: 'roof', s: t.r / 10 });
     B.ringDeck(M, M.deck, t.x, t.z, t.r, ringOut(t), L1, { gaps: gaps1[k] });
     B.ringDeck(M, M.deck, t.x, t.z, t.r, ringOut(t), L2, { gaps: gaps2[k] });
-    out.lamps.push({ x: t.x + t.r + 2.6, y: L1 + 2.5, z: t.z, kind: 'ring', color: 0x9fe8ff });
-    out.lamps.push({ x: t.x - t.r - 2.6, y: L2 + 2.5, z: t.z, kind: 'ring', color: 0x9fe8ff });
+    // lamps: glass globes on the handrail (pendants used to hang over the deck from nothing)
+    for (const [L, gaps, a] of [[L1, gaps1[k], 0], [L2, gaps2[k], Math.PI]]) {
+      let la = a;
+      for (let tries = 0; tries < 12 && gaps.some(([g, h]) => Math.abs(angDiff(la, g)) < h + 0.12); tries++) la += 0.3;
+      out.lamps.push({ x: t.x + Math.cos(la) * (ringOut(t) - 0.1), y: L + 1.15, z: t.z + Math.sin(la) * (ringOut(t) - 0.1), kind: 'ring', color: 0x9fe8ff, small: true, fixture: 'post' });
+    }
   });
   // the hub: a round glass-floored platform on a single white column
   const hb = SKY.hub;
@@ -322,7 +340,11 @@ function skywalk(B, out) {
   B.cyl(M.white, hb.x, b, hb.z, 0.9, 1.3, L2 - b - 0.3, { seg: 24 });
   out.plantSpots.push({ kind: 'bench', x: hb.x + 3.5, z: hb.z, y: L2, ry: Math.PI / 2 });
   out.plantSpots.push({ kind: 'bench', x: hb.x - 3.5, z: hb.z, y: L2, ry: -Math.PI / 2 });
-  out.signs.push({ x: out.helixStart.x + 2, y: b + 1.6, z: out.helixStart.z + 2, ry: Math.PI / 4, w: 1.4, h: 0.8, kind: 'skywalk' });
+  {
+    // the sign stands on two posts beside the ramp's foot, facing the way in
+    const ha = Math.atan2(out.helixStart.z - H.z, out.helixStart.x - H.x) - 0.25, hr = rOut + 1.6;
+    out.signs.push({ x: H.x + Math.cos(ha) * hr, y: b + 1.5, z: H.z + Math.sin(ha) * hr, ry: -ha + Math.PI / 2, w: 1.4, h: 0.8, kind: 'skywalk', ground: b });
+  }
 }
 
 function collisionCylinder(B, x, y, z, r, h) {
@@ -395,11 +417,13 @@ function dome(B, out, ctx) {
   // inside: central column with a helical ramp to the beacon platform
   const top = y + DOME.platformY;
   B.cyl(M.white, x, y, z, 2.2, 2.6, DOME.platformY - 0.3, { seg: 32 });
-  B.ringDeck(M, M.deck, x, z, 2.2, 7.5, top, { gaps: [[door + Math.PI * 0.5, 0.35]] });
+  // the ramp arrives on a landing that opens onto the platform (it used to stop short beside it,
+  // a cut-off slab next to a gap in the platform's railing)
+  const aTop = door + Math.PI * 0.5, land = 0.6;
+  B.ringDeck(M, M.deck, x, z, 2.2, 7.5, top, { gaps: [[aTop + land / 2, land / 2 + 0.02]] });
   B.add(new THREE.CircleGeometry(2.2, 32).rotateX(-Math.PI / 2).translate(x, top + 0.005, z), M.white, null, {});
-  B.helix(M, M.deck, x, z, 7.6, 10.6, door + Math.PI * 0.5 - TAU * 1.75, y + 0.05, top, 1.75, {
-    skipInner: (i, pt) => Math.abs(pt[1] - top) < 1.5,
-  });
+  B.helix(M, M.deck, x, z, 7.6, 10.6, aTop - TAU * 1.75, y + 0.05, top, 1.75, {});
+  B.landing(M, M.deck, x, z, 7.45, 10.6, aTop, aTop + land, top);
   // pond with koi
   const px = x - dz * 16 + dx * -4, pz = z + dx * 16 + dz * -4;
   const pond = new THREE.LatheGeometry([new THREE.Vector2(0, -0.8), new THREE.Vector2(6.2, -0.8), new THREE.Vector2(6.6, 0.25), new THREE.Vector2(7.2, 0.35), new THREE.Vector2(7.2, 0.0)], 64);
@@ -440,13 +464,23 @@ function spire(B, out) {
     skipInner: (i, pt) => Math.abs(pt[1] - top) < 1.4,
   });
   B.ringDeck(M, M.deck, x, z, rAt(SPIRE.rampTop), 6.1, top, { rail: false });
-  B.ringDeck(M, M.deck, x, z, 9.5, 12, top, { gaps: [[a0, 0.3]] });
-  // connect the ramp's top end to the platform rings
+  B.ringDeck(M, M.deck, x, z, 9.5, 12, top, {});
+  // the platform's glass ring lies right over the ramp's band: leave it open above the ramp's last
+  // 80 degrees, where the ramp climbs the final 2.7 m (the ring was a solid ceiling there, and the
+  // player hit it and was thrown off the ramp)
+  const open = 1.4;
+  // the glass ring and its under-structure, minus the opening (ring angles: geometry theta = -world angle)
+  B.add(new THREE.RingGeometry(6.1, 9.5, 64, 1, -(a0 + TAU - open), TAU - open).rotateX(-Math.PI / 2).translate(x, top + 0.002, z), M.glassTint, null, { uv: false });
   for (let i = 0; i < 6; i++) {
     const a = i / 6 * TAU;
+    if (angDiff(a, a0) < 0.25 && angDiff(a, a0) > -open - 0.25) continue;   // nothing hangs into the opening
     B.box(M.white, x + Math.cos(a) * 7.8, top - 0.17, z + Math.sin(a) * 7.8, 3.6, 0.34, 1.4, { ry: -a });
   }
-  B.add(new THREE.RingGeometry(6.1, 9.5, 64).rotateX(-Math.PI / 2).translate(x, top + 0.002, z), M.glassTint, null, { uv: false });
+  // a rail along the opening's far edge (where the ramp comes up under the floor)
+  B.railing([[x + Math.cos(a0 - open) * 6.2, top, z + Math.sin(a0 - open) * 6.2], [x + Math.cos(a0 - open) * 9.4, top, z + Math.sin(a0 - open) * 9.4]], 0, M);
+  const arcPts = (rr, from, to) => { const p = []; for (let i = 0; i <= 16; i++) { const a = from + (to - from) * i / 16; p.push([x + Math.cos(a) * rr, top, z + Math.sin(a) * rr]); } return p; };
+  B.railing(arcPts(6.15, a0 - open, a0), 0, M);          // inner edge (it doubles as the ramp's inner rail at the top)
+  B.railing(arcPts(9.45, a0 - open, a0 - 0.4), 0, M);    // outer edge, until the ramp's own rail reaches the floor
   out.spireTop = { x, z, y: top };
   // waymarker lamps up the ramp
   for (let i = 0; i < 10; i++) {
@@ -465,11 +499,18 @@ function amphitheatre(B, out) {
   // shell canopy (quarter sphere) behind the stage
   const shell = new THREE.SphereGeometry(9, 48, 24, 0, Math.PI, 0, Math.PI / 2);
   B.geo(shell, M.white, sx + Math.cos(face) * 4, y + 0.9, sz + Math.sin(face) * 4, { ry: -face - Math.PI / 2, collide: true });
+  // seating tiers: solid curved blocks with closed ends (they were open-ended cylinder wedges: seen
+  // from the side, a row of paper-thin standing planes)
   for (let tier = 0; tier < 9; tier++) {
     const r0 = 12 + tier * 2.1, hgt = 0.45 * (tier + 1);
     const start = face + Math.PI - 1.2, len = 2.4;
-    const ring = new THREE.CylinderGeometry(r0 + 2.1, r0 + 2.1, hgt, 64, 1, false, -start + Math.PI / 2 - len, len);
-    B.geo(ring, tier % 2 ? M.marble : M.white, x, y + hgt / 2 - 0.05, z, { uv: 3 });
+    const sh = new THREE.Shape();
+    const n = 40;
+    for (let i = 0; i <= n; i++) { const a = start + len * i / n; const px = Math.cos(a) * (r0 + 2.1), pz = Math.sin(a) * (r0 + 2.1); if (i === 0) sh.moveTo(px, -pz); else sh.lineTo(px, -pz); }
+    for (let i = n; i >= 0; i--) { const a = start + len * i / n; sh.lineTo(Math.cos(a) * r0, -Math.sin(a) * r0); }
+    const g = new THREE.ExtrudeGeometry(sh, { depth: hgt, bevelEnabled: false, curveSegments: 1 });
+    g.rotateX(-Math.PI / 2);   // shape (x, -z) -> world (x, z), extruded up
+    B.geo(g, tier % 2 ? M.marble : M.white, x, y - 0.05, z, { uv: 3 });
   }
   out.amphiStage = { x: sx, z: sz, y: y + 1.0 };
   out.lamps.push({ x: sx, y: y + 6, z: sz, kind: 'stage', color: 0xffe9c4 });
@@ -496,9 +537,21 @@ function pier(B, out, terrain) {
   }
   pts.push([318, deckY, 384]);
   B.deck(M.wood, pts, 3.4, 0.25, { uv: 2.5 });
+  const PLAT = [[232, 300, 7], [318, 384, 8]];
   const nearPlatform = (p) => Math.hypot(p[0] - 232, p[2] - 300) < 7.5 || Math.hypot(p[0] - 318, p[2] - 384) < 8.5;
-  B.railing(pts, 1.6, M, { skip: (i, p) => nearPlatform(p) || i < 2 });
-  B.railing(pts, -1.6, M, { skip: (i, p) => nearPlatform(p) || i < 2 });
+  // railings run right up to the platforms' ring railings (they stopped 0.5-1 m short, leaving open
+  // corners over the water): a finer path, cut only where the rail itself would be on a platform
+  const fine = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.5));
+    for (let k = 0; k < n; k++) fine.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, a[2] + (b[2] - a[2]) * k / n]);
+  }
+  fine.push(pts[pts.length - 1]);
+  const onPlatform = (p) => PLAT.some(([cx, cz, r]) => Math.hypot(p[0] - cx, p[2] - cz) < Math.sqrt((r - 0.12) ** 2 - 1.6 ** 2));
+  const startD = Math.hypot(pts[2][0] - pts[0][0], pts[2][2] - pts[0][2]);
+  const fromStart = (p) => Math.hypot(p[0] - pts[0][0], p[2] - pts[0][2]);
+  B.railing(fine, 1.6, M, { skip: (i, p) => onPlatform(p) || fromStart(p) < startD });
+  B.railing(fine, -1.6, M, { skip: (i, p) => onPlatform(p) || fromStart(p) < startD });
   for (let i = 0; i < pts.length; i += 2) {
     const p = pts[i];
     for (const s of [-1.5, 1.5]) {
@@ -514,10 +567,16 @@ function pier(B, out, terrain) {
     B.cyl(M.wood, cx, deckY - 0.25, cz, r, r, 0.25, { seg: 48, uv: 2.5 });
     const ang = Math.atan2(cz - 345, cx - 275);
     const angIn = Math.atan2(276 - cz, 211 - cx);
-    const gaps = cx === 232 ? [[Math.atan2(276 - 300, 211 - 232), 0.3], [Math.atan2(323 - 300, 254 - 232), 0.3]] : [[Math.atan2(365 - 384, 297 - 318), 0.3]];
-    const ring = [];
-    for (let i = 0; i <= 48; i++) { const a = i / 48 * TAU; ring.push([cx + Math.cos(a) * (r - 0.1), deckY, cz + Math.sin(a) * (r - 0.1)]); }
-    B.railing(ring, 0, M, { skip: (i) => gaps.some(([g, h]) => Math.abs(angDiff((i + 0.5) / 48 * TAU, g)) < h) });
+    // openings exactly as wide as the pier (its railings meet the ring), plus two swim ladders
+    const ph = Math.asin(1.62 / (r - 0.1));
+    const conns = cx === 232 ? [Math.atan2(276 - 300, 211 - 232), Math.atan2(323 - 300, 254 - 232)] : [Math.atan2(365 - 384, 297 - 318)];
+    const gaps = conns.map((a) => [a, ph]);
+    const ladderAt = [conns[0] + Math.PI / 2, conns[0] - Math.PI / 2];
+    const lh = Math.asin(0.42 / (r - 0.1));
+    for (const a of ladderAt) { gaps.push([a, lh]); ladder(B, out, cx, cz, r, a, deckY); }
+    const NR = 192, ring = [];
+    for (let i = 0; i <= NR; i++) { const a = i / NR * TAU; ring.push([cx + Math.cos(a) * (r - 0.1), deckY, cz + Math.sin(a) * (r - 0.1)]); }
+    B.railing(ring, 0, M, { skip: (i) => gaps.some(([g, h]) => Math.abs(angDiff((i + 0.5) / NR * TAU, g)) < h) });
     for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; B.cyl(M.white, cx + Math.cos(a) * (r - 0.6), -6, cz + Math.sin(a) * (r - 0.6), 0.2, 0.22, deckY + 6 - 0.25, { seg: 10, collide: false }); }
     void ang; void angIn;
   }
@@ -545,6 +604,23 @@ function pier(B, out, terrain) {
   }
   out.pier = { pts, deckY };
   out.sounds.push({ name: 'amb_seagulls', x: 260, y: 8, z: 330, ref: 30, max: 160 });
+}
+
+/** A chrome swim ladder over the edge of a round deck (centre cx, cz, radius r) at angle a. */
+function ladder(B, out, cx, cz, r, a, deckY) {
+  const ox = Math.cos(a), oz = Math.sin(a), tx = -oz, tz = ox;
+  const P = (rr, y, side) => new THREE.Vector3(cx + ox * rr + tx * side, y, cz + oz * rr + tz * side);
+  for (const side of [-0.32, 0.32]) {
+    // a handle that rises from the deck, arches over the edge and runs down into the water
+    const c = new THREE.CatmullRomCurve3([P(r - 0.45, deckY, side), P(r - 0.42, deckY + 0.75, side), P(r - 0.15, deckY + 1.0, side), P(r + 0.12, deckY + 0.7, side), P(r + 0.18, deckY - 0.3, side), P(r + 0.18, -1.8, side)], false, 'centripetal');
+    B.add(new THREE.TubeGeometry(c, 40, 0.028, 8, false), M.chrome, null, { collide: false, uv: false });
+  }
+  for (let y = deckY - 0.45; y > -1.7; y -= 0.32) {
+    const g = new THREE.CylinderGeometry(0.02, 0.02, 0.64, 8).rotateZ(Math.PI / 2).rotateY(-a + Math.PI / 2);
+    B.geo(g, M.chrome, cx + ox * (r + 0.18), y, cz + oz * (r + 0.18), { collide: false, uv: false });
+  }
+  out.ladders = out.ladders || [];
+  out.ladders.push({ x: cx + ox * (r + 0.55), z: cz + oz * (r + 0.55), nx: ox, nz: oz, y0: -2.0, y1: deckY });
 }
 
 // ── highlands: cliff-top spa and the waterfall ──────────────────────────────

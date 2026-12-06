@@ -4,7 +4,7 @@
 // Night 1 is beautiful. Night 5 is not.
 import * as THREE from 'three';
 import { DAYS, PLACES } from '../world/map.js';
-import { register } from '../render/materials.js';
+import { register, shared } from '../render/materials.js';
 import { log } from '../core/log.js';
 import { OrbFX } from '../world/orbfx.js';
 
@@ -122,10 +122,10 @@ export class Story {
     const orb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 32, 16), glowM); orb.position.y = 5.4;
     const shell = new THREE.Mesh(new THREE.SphereGeometry(0.8, 32, 16), this.orbMats.shell); shell.position.y = 5.4; shell.userData.noAO = true;
     for (const m of [base, pole, cup]) { m.castShadow = true; m.receiveShadow = true; }
-    const beamM = new THREE.MeshBasicMaterial({ color: 0x8ff2ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.4, 400, 24, 1, true), beamM);
-    beam.position.y = 205; beam.userData.noAO = true; beam.renderOrder = 6;
-    g.add(base, pole, cup, orb, shell, beam);
+    const beam = makeBeam();
+    beam.group.position.y = 5.4;
+    const beamM = beam.u;   // .opacity is set every frame, like the old material's
+    g.add(base, pole, cup, orb, shell, beam.group);
     g.position.set(x, y, z);
     this.group.add(g);
     W.collision.addCylinder(x, y, z, 0.5, 5, 10);
@@ -208,8 +208,9 @@ export class Story {
       if (!b.g.visible) continue;
       const ready = b.day === this.day && !this.beaconDone && this.orbsLeft() === 0;
       b.glowM.emissiveIntensity = b.lit ? 8 : ready ? 2 + Math.sin(t * 4) * 1.5 : 0.25;
-      b.beamM.opacity = b.lit ? 0.22 + Math.sin(t * 2 + b.day) * 0.04 : 0;
-      if (b.lit) b.glowM.emissive.setHex(this.day >= 4 ? 0xff9a8a : 0x7ff4ff);
+      b.beamM.opacity = b.lit ? 1 : 0;
+      b.g.children[5].visible = b.lit;
+      if (b.lit) { b.glowM.emissive.setHex(this.day >= 4 ? 0xff9a8a : 0x7ff4ff); b.beamM.color.setHex(this.day >= 4 ? 0xff8a7a : 0x8ff2ff); }
     }
   }
 
@@ -276,4 +277,85 @@ export class Story {
     this.notes = new Set(s.notes || []);
     this.caughtCount = s.caught || 0;
   }
+}
+
+// ── the beacon's beam ───────────────────────────────────────────────────────
+// A thin bright core with a soft halo (both fade at their silhouette, so it reads as light, not a
+// tube), energy pulses racing up it, two spiral strands winding around it and sparks rising.
+const BEAM_VS = `
+  varying vec3 vN; varying vec3 vV; varying float vH; varying float vA;
+  void main() {
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz);
+    vH = position.y; vA = atan(position.z, position.x);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }`;
+const BEAM_FS = `
+  uniform float uTime; uniform float uOpacity; uniform vec3 uColor; uniform float uKind;
+  varying vec3 vN; varying vec3 vV; varying float vH; varying float vA;
+  float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
+  float n1(float x) { float i = floor(x), f = fract(x); return mix(h1(i), h1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+  void main() {
+    float facing = abs(dot(normalize(vN), normalize(vV)));
+    float fade = smoothstep(0.0, 2.5, vH) * exp(-vH * 0.006);
+    float pulse = pow(0.5 + 0.5 * sin(vH * 0.22 - uTime * 7.0), 6.0) + pow(0.5 + 0.5 * sin(vH * 0.07 - uTime * 3.1 + 1.7), 10.0) * 0.8;
+    float shimmer = 0.75 + 0.25 * n1(vH * 0.6 - uTime * 9.0 + vA * 2.0);
+    float a;
+    vec3 c;
+    if (uKind < 0.5) {          // core
+      a = pow(facing, 2.2) * (1.0 + pulse * 1.2) * shimmer;
+      c = mix(uColor, vec3(1.0), 0.65);
+    } else if (uKind < 1.5) {   // halo
+      a = pow(facing, 4.0) * 0.35 * (0.8 + pulse * 0.6);
+      c = uColor;
+    } else {                    // spiral strands
+      a = (0.55 + pulse) * shimmer * smoothstep(0.0, 0.4, facing);
+      c = mix(uColor, vec3(1.0), 0.3);
+    }
+    gl_FragColor = vec4(c * a * fade * uOpacity, 1.0);
+  }`;
+
+function makeBeam() {
+  const u = { uTime: shared.uTime, uOpacity: { value: 0 }, uColor: { value: new THREE.Color(0x8ff2ff) } };
+  const mat = (kind) => new THREE.ShaderMaterial({ uniforms: { ...u, uKind: { value: kind } }, vertexShader: BEAM_VS, fragmentShader: BEAM_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const group = new THREE.Group();
+  const H = 320;
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, H, 16, 1, true).translate(0, H / 2, 0), mat(0));
+  const halo = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.5, H, 24, 1, true).translate(0, H / 2, 0), mat(1));
+  group.add(core, halo);
+  // two strands winding up the first 60 m, turning slowly
+  const strands = new THREE.Group();
+  for (const ph of [0, Math.PI]) {
+    const pts = [];
+    for (let i = 0; i <= 240; i++) { const y = i * 0.25, a = ph + y * 0.55, r = 0.42 + y * 0.004; pts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r)); }
+    strands.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 480, 0.025, 5, false), mat(2)));
+  }
+  group.add(strands);
+  // sparks rising along the beam
+  const n = 90, pos = new Float32Array(n * 3), seed = new Float32Array(n);
+  for (let i = 0; i < n; i++) seed[i] = Math.random();
+  const pg = new THREE.BufferGeometry();
+  pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const sparks = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xcffaff, size: 0.12, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  sparks.frustumCulled = false;
+  group.add(sparks);
+  for (const m of [core, halo, ...strands.children]) { m.frustumCulled = false; m.userData.noAO = true; m.renderOrder = 6; }
+  sparks.userData.noAO = true;
+  group.onBeforeRender = () => {};
+  // animate strands and sparks from the shared clock (called by the renderer through the core mesh)
+  core.onBeforeRender = () => {
+    const t = shared.uTime.value;
+    strands.rotation.y = t * 0.9;
+    for (let i = 0; i < n; i++) {
+      const k = (t * (0.08 + seed[i] * 0.06) + seed[i]) % 1, a = seed[i] * 40 + t * (1 + seed[i]);
+      const r = 0.25 + seed[i] * 0.5;
+      pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = k * k * 70; pos[i * 3 + 2] = Math.sin(a) * r;
+    }
+    pg.attributes.position.needsUpdate = true;
+    sparks.material.opacity = u.uOpacity.value;
+    sparks.material.color.copy(u.uColor.value).lerp(new THREE.Color(1, 1, 1), 0.5);
+  };
+  // the old beam material's interface: .opacity and .color
+  const iface = { get opacity() { return u.uOpacity.value; }, set opacity(v) { u.uOpacity.value = v; }, color: u.uColor.value };
+  return { group, u: iface };
 }

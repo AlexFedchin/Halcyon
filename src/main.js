@@ -417,13 +417,13 @@ class Game {
       u.uNight.value = env.night;
       const clear = Math.max(0, 1 - set.decay * 1.6) * (1 - env.night);   // how "perfect" the moment is
       u.uDream.value = clear * 0.4;
-      u.uExposure.value = (0.88 + clear * 0.04 + env.night * 0.85) * (1 - set.decay * 0.1);
+      u.uExposure.value = (0.88 + clear * 0.04 + env.night * 0.62) * (1 - set.decay * 0.1);   // night: a little lift, not daylight
       u.uSat.value = 1.12 + clear * 0.12 - set.decay * 0.25;
       u.uVibrance.value = 0.4 * clear;
       u.uContrast.value = 1.05 + set.decay * 0.08;
       u.uWarm.value = env.golden * 0.6 + clear * 0.22;
       u.uVignette.value = 0.06 + env.night * 0.3 + set.decay * 0.25;
-      u.uGrain.value = env.night * 0.03 + set.decay * 0.035;
+      u.uGrain.value = set.decay * 0.02;   // no film grain on the calm nights (it read as hard noise)
       u.uCA.value = 0.0008 + set.decay * 0.0015;
       // sun on screen for the starburst / lens flare
       const sp = this._sunP || (this._sunP = new THREE.Vector3());

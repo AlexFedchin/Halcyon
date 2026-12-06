@@ -102,6 +102,18 @@ export class Player {
     } else {
       this.vel.y -= G * dt;
     }
+    // swim ladders: walk into one to climb it; at the top you step off onto the deck
+    this.climbing = false;
+    const ladders = this.w.structs?.ladders;
+    if (ladders && moving && !this.frozen) for (const L of ladders) {
+      const dx = this.pos.x - L.x, dz = this.pos.z - L.z;
+      if (dx * dx + dz * dz > 0.85 || this.pos.y < L.y0 - 1.5 || this.pos.y > L.y1 + 0.2) continue;
+      if (-(dir.x * L.nx + dir.z * L.nz) / speed < 0.3) break;   // facing away: no climbing
+      this.climbing = true;
+      this.vel.set(-L.nx * 0.4, 2.3, -L.nz * 0.4);
+      if (this.pos.y > L.y1 - 0.4) { this.pos.set(L.x - L.nx * 1.15, L.y1 + 0.05, L.z - L.nz * 1.15); this.vel.set(0, 0, 0); }
+      break;
+    }
 
     // integrate in substeps, resolving collisions
     const steps = Math.ceil(Math.max(1, this.vel.length() * dt / 0.25));
@@ -225,12 +237,20 @@ export class Player {
     const t = this.w.terrain.height(fx, fz);
     const top = Math.max(s ?? -1e9, t <= this.pos.y + 0.5 ? t : -1e9);
     if (top <= this.pos.y + 0.02 || top > this.pos.y + 0.46) return false;
+    // move far enough that the feet are over the new floor: the edge lies somewhere in the 0.47 m
+    // probed ahead; moving only 8 cm left the body over the lower ground, so the "stay on the
+    // ground" snap pulled it straight back down, every frame (a jittering, stuck walk)
+    let adv = 0.08;
+    for (const f of [0.1, 0.18, 0.26, 0.34, 0.42]) {
+      const g = this.w.collision.groundAt(this.pos.x + dx * f, this.pos.z + dz * f, this.pos.y + 0.5, this.pos.y + 0.02);
+      if (g !== null && g > top - 0.03) { adv = f + 0.04; break; }
+    }
     // is there head room at the new height?
     this.seg.start.set(fx, top + R + 0.02, fz);
     this.seg.end.set(fx, top + HEIGHT - R - this.crouch * 0.6, fz);
     const p2 = this.w.collision.resolveCapsule(this.seg, R - 0.05);
     if (p2.lengthSq() > 0.01) return false;
-    this.pos.set(this.pos.x + dx * 0.08, top + 0.01, this.pos.z + dz * 0.08);
+    this.pos.set(this.pos.x + dx * adv, top + 0.01, this.pos.z + dz * adv);
     this.grounded = true; this.onStructure = true;
     if (this.vel.y < 0) this.vel.y = 0;
     return true;
