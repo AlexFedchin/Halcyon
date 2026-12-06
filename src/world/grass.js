@@ -89,29 +89,34 @@ export class GrassLayer {
           ${GLSL_NOISE}`)
         .replace('#include <beginnormal_vertex>', `
           vec2 wp = aOffset + uS * floor((uCam - aOffset) / uS + 0.5);
-          vec2 suv = (wp + uSize * 0.5) / uSize;
-          float th = texture2D(tHeight, suv).r;
-          float e = 1.5 / uSize;
-          float tx = texture2D(tHeight, suv + vec2(e, 0.0)).r - texture2D(tHeight, suv - vec2(e, 0.0)).r;
-          float tz = texture2D(tHeight, suv + vec2(0.0, e)).r - texture2D(tHeight, suv - vec2(0.0, e)).r;
-          vec3 gN = normalize(vec3(-tx, 3.0, -tz));
-          vec4 sp = texture2D(tSplat, suv);
-          float patchN = hNoise(wp * 0.05 + aRand.w * 0.1);
-          float mask = (1.0 - smoothstep(0.15, 0.5, sp.r)) * (1.0 - smoothstep(0.2, 0.6, sp.b)) * (1.0 - sp.a);
-          mask *= mix(1.0, 0.35 + 0.65 * patchN, sp.g);              // patchy on forest floor
-          mask *= smoothstep(0.62, 0.8, gN.y);                         // not on rock
-          {
-            // nor where the terrain shader paints rock (its slope over a few metres)
-            float e3 = 3.0 / uSize;
-            float bx = texture2D(tHeight, suv + vec2(e3, 0.0)).r - texture2D(tHeight, suv - vec2(e3, 0.0)).r;
-            float bz = texture2D(tHeight, suv + vec2(0.0, e3)).r - texture2D(tHeight, suv - vec2(0.0, e3)).r;
-            float bs = 1.0 - normalize(vec3(-bx, 6.0, -bz)).y;
-            mask *= 1.0 - smoothstep(0.24, 0.31, bs * 0.95);
-          }
-          mask *= smoothstep(0.4, 1.1, th);                            // not underwater / wet sand
-          ${flowers ? 'mask *= smoothstep(0.55, 0.7, hNoise(wp * 0.03 + 7.0)) * step(aRand.y, 0.85 - uDecay * 0.8);' : ''}
+          // blades outside this layer's ring skip every texture read (most of a wide layer's square)
           float dist = length(wp - uCam);
           float fade = smoothstep(uOuter, uOuter * 0.82, dist) * smoothstep(uInner * 0.8, uInner, dist);
+          vec2 suv = (wp + uSize * 0.5) / uSize;
+          float th = 0.0, mask = 0.0, patchN = 0.5;
+          vec3 gN = vec3(0.0, 1.0, 0.0);
+          if (fade > 0.02) {
+            th = texture2D(tHeight, suv).r;
+            float e = 1.5 / uSize;
+            float tx = texture2D(tHeight, suv + vec2(e, 0.0)).r - texture2D(tHeight, suv - vec2(e, 0.0)).r;
+            float tz = texture2D(tHeight, suv + vec2(0.0, e)).r - texture2D(tHeight, suv - vec2(0.0, e)).r;
+            gN = normalize(vec3(-tx, 3.0, -tz));
+            vec4 sp = texture2D(tSplat, suv);
+            patchN = hNoise(wp * 0.05 + aRand.w * 0.1);
+            mask = (1.0 - smoothstep(0.15, 0.5, sp.r)) * (1.0 - smoothstep(0.2, 0.6, sp.b)) * (1.0 - sp.a);
+            mask *= mix(1.0, 0.35 + 0.65 * patchN, sp.g);              // patchy on forest floor
+            mask *= smoothstep(0.62, 0.8, gN.y);                         // not on rock
+            if (mask > 0.02) {
+              // nor where the terrain shader paints rock (its slope over a few metres)
+              float e3 = 3.0 / uSize;
+              float bx = texture2D(tHeight, suv + vec2(e3, 0.0)).r - texture2D(tHeight, suv - vec2(e3, 0.0)).r;
+              float bz = texture2D(tHeight, suv + vec2(0.0, e3)).r - texture2D(tHeight, suv - vec2(0.0, e3)).r;
+              float bs = 1.0 - normalize(vec3(-bx, 6.0, -bz)).y;
+              mask *= 1.0 - smoothstep(0.24, 0.31, bs * 0.95);
+            }
+            mask *= smoothstep(0.4, 1.1, th);                            // not underwater / wet sand
+            ${flowers ? 'mask *= smoothstep(0.55, 0.7, hNoise(wp * 0.03 + 7.0)) * step(aRand.y, 0.85 - uDecay * 0.8);' : ''}
+          }
           float hs = mix(0.55, 1.25, aRand.y) * (0.75 + 0.5 * patchN) * mix(1.0, 0.75, uDecay);
           float sc = mask * fade;
           vec3 objectNormal = normal;
@@ -204,5 +209,8 @@ export function buildGrass(terrain, quality) {
   layers.push(new GrassLayer(terrain, { S: 56, count: near, inner: 0, outer: 27, w: 0.07, h: 0.55, seed: 3 }));
   layers.push(new GrassLayer(terrain, { S: 150, count: far, inner: 22, outer: 72, w: 0.16, h: 0.62, segments: 3, seed: 5 }));
   layers.push(new GrassLayer(terrain, { S: 110, count: [0, 8000, 14000, 20000][q], inner: 0, outer: 52, w: 1, h: 0.42, flowers: true, seed: 9 }));
+  // distant ring out to ~200 m: wide single-triangle blades, sparse; with the terrain's grass tint
+  // beneath, the field no longer ends in a circle around the player
+  layers.push(new GrassLayer(terrain, { S: 420, count: [0, 0, 70000, 120000][q], inner: 64, outer: 200, w: 0.34, h: 0.7, segments: 1, seed: 7 }));
   return layers;
 }
