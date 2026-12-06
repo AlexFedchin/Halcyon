@@ -103,7 +103,7 @@ export class Terrain {
     mat.name = 'terrain';
     const u = {
       tAlb: { value: this.tAlb }, tNor: { value: this.tNor }, tArm: { value: this.tArm },
-      tSplat: { value: this.splatTex },
+      tSplat: { value: this.splatTex }, tHeight: { value: this.heightTex },
       uSize: { value: WORLD.size },
     };
     addHook(mat, 'terrain', (shader) => {
@@ -117,7 +117,7 @@ export class Terrain {
         .replace('#include <common>', `#include <common>
           precision highp sampler2DArray;
           uniform sampler2DArray tAlb; uniform sampler2DArray tNor; uniform sampler2DArray tArm;
-          uniform sampler2D tSplat; uniform float uSize; uniform float uDecay; uniform float uTime;
+          uniform sampler2D tSplat; uniform sampler2D tHeight; uniform float uSize; uniform float uDecay; uniform float uTime;
           varying vec3 vWPos; varying vec3 vWNorm;
           ${GLSL_NOISE}
           struct Lay { vec3 c; vec3 n; vec3 a; };
@@ -128,15 +128,78 @@ export class Terrain {
             o.a = texture(tArm, vec3(uv, l)).rgb;
             return o;
           }
-          // rotate uv per large cell to break repetition
-          vec2 rot(vec2 uv, float a) { float s = sin(a), c = cos(a); return mat2(c, -s, s, c) * uv; }
-          Lay layAT(vec2 p, float scale, float l) {
-            vec2 uv = p * scale;
-            Lay a = lay(uv, l);
-            Lay b = lay(rot(uv, 1.7) + 0.37, l);
-            float m = smoothstep(0.35, 0.65, hNoise(p * 0.035 + l * 7.0));
-            Lay o; o.c = mix(a.c, b.c, m); o.n = normalize(mix(a.n, vec3(rot(b.n.xy, -1.7), b.n.z), m)); o.a = mix(a.a, b.a, m);
+          // Anti-tiling (as in Last Bastion): every tile of a texture is drawn whole, turned by its
+          // own random angle and shifted by a random offset, so inside a tile it is one plain read,
+          // as sharp as the texture. Only in a thin band at a seam (NT_BAND of a tile) does a tile
+          // fade into its neighbour, keeping its contrast there (variance-preserving blend, Heitz &
+          // Neyret). The grid wobbles (a slow noise moves the seams) so no seam runs straight.
+          // Explicit gradients: safe inside the branches below.
+          #define NT_BAND 0.08
+          struct NT { vec2 u0; vec2 u1; vec2 u2; vec2 u3; vec2 c0; vec2 c1; vec2 c2; vec2 c3; vec4 w; vec2 dx; vec2 dy; };
+          vec2 ntRot(vec2 v, vec2 cs) { return vec2(cs.x * v.x - cs.y * v.y, cs.y * v.x + cs.x * v.y); }
+          vec3 ntHash3(vec2 p) {
+            vec3 q = vec3(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)), dot(p, vec2(419.2, 371.9)));
+            return fract(sin(q) * 43758.5453);
+          }
+          void ntTile(vec2 cell, vec2 uv, out vec2 u, out vec2 cs) {
+            vec3 h = ntHash3(cell);
+            float a = (h.z - 0.5) * 6.2831853;
+            cs = vec2(cos(a), sin(a));
+            u = ntRot(uv - cell - 0.5, cs) + h.xy * 9.0;
+          }
+          NT ntBuild(vec2 uv, vec2 dx, vec2 dy) {
+            NT n;
+            vec2 q = uv + (vec2(hNoise(uv * 0.55 + 3.1), hNoise(uv * 0.55 + 7.7)) - 0.5) * 0.7;
+            vec2 c = floor(q), f = fract(q);
+            vec2 side = vec2(f.x < 0.5 ? -1.0 : 1.0, f.y < 0.5 ? -1.0 : 1.0);
+            vec2 a = 0.5 * (1.0 - smoothstep(0.0, NT_BAND, min(f, 1.0 - f)));
+            n.w = vec4((1.0 - a.x) * (1.0 - a.y), a.x * (1.0 - a.y), (1.0 - a.x) * a.y, a.x * a.y);
+            ntTile(c, uv, n.u0, n.c0);
+            ntTile(c + vec2(side.x, 0.0), uv, n.u1, n.c1);
+            ntTile(c + vec2(0.0, side.y), uv, n.u2, n.c2);
+            ntTile(c + side, uv, n.u3, n.c3);
+            n.dx = dx; n.dy = dy;
+            return n;
+          }
+          vec4 ntTap(sampler2DArray t, NT n, vec2 u, vec2 c, float l) { return textureGrad(t, vec3(u, l), ntRot(n.dx, c), ntRot(n.dy, c)); }
+          vec3 ntTapN(NT n, vec2 u, vec2 c, float l) {
+            vec3 m = ntTap(tNor, n, u, c, l).xyz * 2.0 - 1.0;
+            m.xy = ntRot(m.xy, vec2(c.x, -c.y));   // the tile's normal turned back by its rotation
+            return m;
+          }
+          vec4 ntVP(sampler2DArray t, NT n, float l, vec4 a) {
+            vec4 b = ntTap(t, n, n.u1, n.c1, l), c = ntTap(t, n, n.u2, n.c2, l), d = ntTap(t, n, n.u3, n.c3, l);
+            vec4 mean = textureLod(t, vec3(0.5, 0.5, l), 10.0);
+            vec4 v = (a - mean) * n.w.x + (b - mean) * n.w.y + (c - mean) * n.w.z + (d - mean) * n.w.w;
+            return clamp(mean + v * inversesqrt(dot(n.w, n.w)), 0.0, 1.0);
+          }
+          Lay layNT(NT n, float l) {
+            Lay o;
+            vec4 c = ntTap(tAlb, n, n.u0, n.c0, l), r = ntTap(tArm, n, n.u0, n.c0, l);
+            vec3 nn = ntTapN(n, n.u0, n.c0, l);
+            if (n.w.x <= 0.999) {
+              c = ntVP(tAlb, n, l, c); r = ntVP(tArm, n, l, r);
+              nn = nn * n.w.x + ntTapN(n, n.u1, n.c1, l) * n.w.y + ntTapN(n, n.u2, n.c2, l) * n.w.z + ntTapN(n, n.u3, n.c3, l) * n.w.w;
+            }
+            o.c = c.rgb; o.n = normalize(nn); o.a = r.rgb;
             return o;
+          }
+          // one layer at world position p (m) with world gradients gx/gy, tiles of 'size' m; far away
+          // a second read at 5.3x the size is blended in, so the mid distance doesn't repeat either
+          Lay layAT(vec2 p, vec2 gx, vec2 gy, float size, float l, float seed, float farK) {
+            Lay o = layNT(ntBuild(p / size + seed, gx / size, gy / size), l);
+            if (farK > 0.01) {
+              float S = size * 5.3;
+              Lay f = layNT(ntBuild(p / S + seed * 1.7 + 41.0, gx / S, gy / S), l);
+              o.c = mix(o.c, f.c, farK * 0.6); o.n = normalize(mix(o.n, f.n, farK * 0.5)); o.a = mix(o.a, f.a, farK * 0.6);
+            }
+            return o;
+          }
+          float slopeAt(vec2 wp, float e) {
+            vec2 uv = (wp + uSize * 0.5) / uSize, d = vec2(e / uSize, 0.0);
+            float hx = texture(tHeight, uv + d.xy).r - texture(tHeight, uv - d.xy).r;
+            float hz = texture(tHeight, uv + d.yx).r - texture(tHeight, uv - d.yx).r;
+            return 1.0 - normalize(vec3(-hx, 2.0 * e, -hz)).y;
           }
           void mixL(inout Lay base, Lay top, float t) {
             // height-aware transition: AO doubles as a height proxy
@@ -150,38 +213,47 @@ export class Terrain {
           vec2 suv = (vWPos.xz + uSize * 0.5) / uSize;
           vec4 sp = texture(tSplat, suv);
           vec3 wn = normalize(vWNorm);
-          float slope = 1.0 - wn.y;
-          float nA = hFbm(vWPos.xz * 0.045);
-          float rockW = smoothstep(0.24, 0.40, slope + (nA - 0.5) * 0.12);
-          float mudW = clamp(uDecay * 1.4 - 0.25, 0.0, 1.0) * smoothstep(0.5, 0.75, hFbm(vWPos.xz * 0.02 + 3.0)) * (1.0 - sp.r);
           vec2 p = vWPos.xz;
-          Lay L = layAT(p, 1.0 / 3.2, 0.0);
+          vec3 gX3 = dFdx(vWPos), gY3 = dFdy(vWPos);
+          vec2 gX = gX3.xz, gY = gY3.xz;
+          float farK = smoothstep(25.0, 110.0, length(vWPos - cameraPosition));
+          // rock where the ground is steep over a few metres, not wherever a small bump tilts: the
+          // broad slope keeps cliff faces whole and their grass tops clean (no grass/stone mess)
+          float slope = max(1.0 - wn.y, slopeAt(p, 3.0) * 0.95);
+          float nA = hFbm(p * 0.045);
+          float rockW = smoothstep(0.27, 0.35, slope + (nA - 0.5) * 0.05);
+          float mudW = clamp(uDecay * 1.4 - 0.25, 0.0, 1.0) * smoothstep(0.5, 0.75, hFbm(p * 0.02 + 3.0)) * (1.0 - sp.r);
+          Lay L = layAT(p, gX, gY, 3.2, 0.0, 0.0, farK);
           L.c *= vec3(1.14, 1.3, 0.7);   // sunny lime lawn
           // grass variation: drier, yellower patches; decay drains it
           float dry = smoothstep(0.45, 0.8, hFbm(p * 0.012 + 11.0));
           L.c *= mix(vec3(1.0), vec3(1.12, 1.02, 0.72), dry * 0.55);
           L.c = mix(L.c, L.c * vec3(1.15, 0.95, 0.62) * 0.92, clamp(uDecay * 1.1, 0.0, 1.0));
-          if (sp.g > 0.01) mixL(L, layAT(p, 1.0 / 3.6, 1.0), sp.g);
-          if (sp.b > 0.01) mixL(L, layAT(p, 1.0 / 5.0, 2.0), sp.b);
-          if (mudW > 0.01) mixL(L, layAT(p, 1.0 / 4.0, 5.0), mudW);
+          if (sp.g > 0.01) mixL(L, layAT(p, gX, gY, 3.6, 1.0, 31.0, farK), sp.g);
+          if (sp.b > 0.01) mixL(L, layAT(p, gX, gY, 5.0, 2.0, 57.0, farK), sp.b);
+          if (mudW > 0.01) mixL(L, layAT(p, gX, gY, 4.0, 5.0, 83.0, farK), mudW);
           if (rockW > 0.01) {
-            // triplanar rock
+            // triplanar rock, every plane anti-tiled
             vec3 bw = pow(abs(wn), vec3(4.0)); bw /= dot(bw, vec3(1.0));
-            float rs = 1.0 / 9.0;
-            Lay rx = lay(vWPos.zy * rs, 3.0), ry = lay(vWPos.xz * rs, 3.0), rz = lay(vWPos.xy * rs, 3.0);
+            float rs = 9.0;
+            Lay rx = layNT(ntBuild(vWPos.zy / rs + 13.0, gX3.zy / rs, gY3.zy / rs), 3.0);
+            Lay ry = layNT(ntBuild(vWPos.xz / rs + 5.0, gX3.xz / rs, gY3.xz / rs), 3.0);
+            Lay rz = layNT(ntBuild(vWPos.xy / rs - 29.0, gX3.xy / rs, gY3.xy / rs), 3.0);
             Lay R;
             R.c = (rx.c * bw.x + ry.c * bw.y + rz.c * bw.z) * vec3(1.55, 1.5, 1.45);
+            // large-scale tone variation so a long cliff isn't one flat grey
+            R.c *= 0.82 + 0.36 * hFbm(vWPos.xz * 0.03 + vWPos.y * 0.05 + 17.0);
             R.a = rx.a * bw.x + ry.a * bw.y + rz.a * bw.z;
             // normals: whiteout-ish blend in world space
             vec3 nx = vec3(0.0, rx.n.y, rx.n.x) * sign(wn.x);
             vec3 ny = vec3(ry.n.x, 0.0, ry.n.y);
             vec3 nz = vec3(rz.n.x, rz.n.y, 0.0) * sign(wn.z);
-            R.n = vec3(0.0, 0.0, 1.0) + vec3(0.0); // placeholder (tangent space)
             vec3 rockW3 = normalize(wn + (nx * bw.x + ny * bw.y + nz * bw.z) * 1.1);
             R.n = vec3(rockW3.x, rockW3.z, max(rockW3.y, 0.1)); // repack to the terrain's tangent frame
-            mixL(L, R, rockW);
+            // a clean edge: plain blend, no height-map speckle (that scattered grass blobs over the rock)
+            L.c = mix(L.c, R.c, rockW); L.n = normalize(mix(L.n, R.n, rockW)); L.a = mix(L.a, R.a, rockW);
           }
-          if (sp.r > 0.01) mixL(L, layAT(p, 1.0 / 2.6, 4.0), smoothstep(0.1, 0.9, sp.r));
+          if (sp.r > 0.01) mixL(L, lay(p / 2.6, 4.0), smoothstep(0.1, 0.9, sp.r));   // paving: a pattern, not anti-tiled
           // macro brightness variation, seen from afar
           L.c *= 0.86 + 0.28 * nA;
           diffuseColor.rgb *= L.c;

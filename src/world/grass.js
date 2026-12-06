@@ -100,6 +100,14 @@ export class GrassLayer {
           float mask = (1.0 - smoothstep(0.15, 0.5, sp.r)) * (1.0 - smoothstep(0.2, 0.6, sp.b)) * (1.0 - sp.a);
           mask *= mix(1.0, 0.35 + 0.65 * patchN, sp.g);              // patchy on forest floor
           mask *= smoothstep(0.62, 0.8, gN.y);                         // not on rock
+          {
+            // nor where the terrain shader paints rock (its slope over a few metres)
+            float e3 = 3.0 / uSize;
+            float bx = texture2D(tHeight, suv + vec2(e3, 0.0)).r - texture2D(tHeight, suv - vec2(e3, 0.0)).r;
+            float bz = texture2D(tHeight, suv + vec2(0.0, e3)).r - texture2D(tHeight, suv - vec2(0.0, e3)).r;
+            float bs = 1.0 - normalize(vec3(-bx, 6.0, -bz)).y;
+            mask *= 1.0 - smoothstep(0.24, 0.31, bs * 0.95);
+          }
           mask *= smoothstep(0.4, 1.1, th);                            // not underwater / wet sand
           ${flowers ? 'mask *= smoothstep(0.55, 0.7, hNoise(wp * 0.03 + 7.0)) * step(aRand.y, 0.85 - uDecay * 0.8);' : ''}
           float dist = length(wp - uCam);
