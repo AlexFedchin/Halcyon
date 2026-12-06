@@ -478,6 +478,15 @@ function amphitheatre(B, out) {
 function pier(B, out, terrain) {
   const deckY = 1.35;
   const route = [[188, 250], [211, 276], [232, 300], [254, 323], [275, 345], [297, 365], [318, 384]];
+  // reach back to dry sand: walk from the first post away from the sea until the beach is above
+  // the deck, so the pier can be walked onto (it used to start in the water)
+  {
+    const [ax, az] = route[0], [bx, bz] = route[1];
+    const l = Math.hypot(ax - bx, az - bz), dx = (ax - bx) / l, dz = (az - bz) / l;
+    let d = 0;
+    while (d < 80 && terrain.height(ax + dx * d, az + dz * d) < deckY + 0.15) d += 1;
+    if (d > 0) route.unshift([ax + dx * (d + 3), az + dz * (d + 3)]);
+  }
   const pts = [];
   for (let i = 0; i < route.length - 1; i++) {
     const [ax, az] = route[i], [bx, bz] = route[i + 1];
@@ -517,7 +526,8 @@ function pier(B, out, terrain) {
   for (let i = 0; i < 7; i++) {
     const bx = 150 + i * 7 + (i % 2) * 2, bz = 222 + i * 4.5;
     const g = terrain.height(bx, bz);
-    if (g > 0.6) out.plantSpots.push({ kind: 'deckchair', x: bx, z: bz, y: g, ry: 0.9 + (i % 3) * 0.2 });
+    const clear = pts.every((p) => Math.hypot(p[0] - bx, p[2] - bz) > 5);   // keep the pier's walk-on clear
+    if (g > 0.6 && clear) out.plantSpots.push({ kind: 'deckchair', x: bx, z: bz, y: g, ry: 0.9 + (i % 3) * 0.2 });
   }
   const kx = 158, kz = 214, kg = terrain.height(kx, kz);
   B.cyl(M.white, kx, kg - 0.3, kz, 3.2, 3.4, 0.6, { seg: 40 });
