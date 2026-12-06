@@ -256,9 +256,12 @@ export class Terrain {
           if (sp.r > 0.01) mixL(L, lay(p / 2.6, 4.0), smoothstep(0.1, 0.9, sp.r));   // paving: a pattern, not anti-tiled
           // macro brightness variation, seen from afar
           L.c *= 0.86 + 0.28 * nA;
+          // wet band along the waterline: darker, glossier sand where the swash runs up and back
+          float wetK = smoothstep(0.7 + 0.15 * sin(uTime * 0.55 + p.x * 0.04 + p.y * 0.03), 0.05, vWPos.y) * smoothstep(-2.0, -0.2, vWPos.y);
+          L.c *= mix(1.0, 0.62, wetK);
           diffuseColor.rgb *= L.c;
         `)
-        .replace('#include <roughnessmap_fragment>', `float roughnessFactor = max(roughness * L.a.g, 0.82);`)
+        .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(max(roughness * L.a.g, 0.82), 0.32, wetK);`)
         .replace('#include <metalnessmap_fragment>', `float metalnessFactor = metalness * L.a.b;`)
         .replace('#include <normal_fragment_maps>', `
           {

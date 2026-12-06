@@ -54,7 +54,7 @@ export function waterMaterial(terrain, { ocean = true, flow = null, depth = 1.2,
   };
   mat.userData.waterUniforms = u;
   addHook(mat, ocean ? 'ocean' : flow ? 'creek' : 'pool', (shader) => {
-    Object.assign(shader.uniforms, u, { uTime: shared.uTime, uDecay: shared.uDecay, uNight: shared.uNight });
+    Object.assign(shader.uniforms, u, { uTime: shared.uTime, uDecay: shared.uDecay, uNight: shared.uNight, uWind: shared.uWind });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vUv2; attribute vec2 flowUv;')
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
@@ -65,11 +65,46 @@ export function waterMaterial(terrain, { ocean = true, flow = null, depth = 1.2,
         vUv2 = vWPos.xz;
         #endif`);
     if (flow) shader.vertexShader = '#define USE_FLOWUV\n' + shader.vertexShader;
+    if (ocean) {
+      // real waves near the player: a few Gerstner trains around the wind, flattened in shallow
+      // water (the shore stays clean) and with distance; their normal goes to the fragment shader
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>
+          uniform sampler2D tHeight; uniform float uSize; uniform float uTime; uniform vec2 uWind;
+          varying vec3 vGN; varying float vCrest;
+          void gerst(vec2 p, vec2 dir, float L, float A, float Q, inout vec3 d, inout vec3 nT, inout vec3 nB) {
+            float k = 6.2831853 / L, w = sqrt(9.8 * k);
+            float f = k * dot(dir, p) - w * uTime;
+            float c = cos(f), s = sin(f);
+            d += vec3(dir.x * Q * A * c, A * s, dir.y * Q * A * c);
+            nT += vec3(-dir.x * dir.x * Q * A * k * s, dir.x * A * k * c, -dir.x * dir.y * Q * A * k * s);
+            nB += vec3(-dir.x * dir.y * Q * A * k * s, dir.y * A * k * c, -dir.y * dir.y * Q * A * k * s);
+          }`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          {
+            vec3 wp0 = (modelMatrix * vec4(transformed, 1.0)).xyz;
+            float th = texture2D(tHeight, clamp((wp0.xz + uSize * 0.5) / uSize, 0.0, 1.0)).r;
+            float depthK = smoothstep(0.4, 5.0, wp0.y - th);
+            float distK = 1.0 - smoothstep(120.0, 420.0, length(wp0.xz - cameraPosition.xz));
+            float amp = depthK * distK;
+            vec2 wd = normalize(uWind + vec2(1e-3));
+            vec2 wd2 = vec2(wd.x * 0.8 - wd.y * 0.6, wd.x * 0.6 + wd.y * 0.8), wd3 = vec2(wd.x * 0.85 + wd.y * 0.53, -wd.x * 0.53 + wd.y * 0.85);
+            vec3 d = vec3(0.0), nT = vec3(1.0, 0.0, 0.0), nB = vec3(0.0, 0.0, 1.0);
+            gerst(wp0.xz, wd, 17.0, 0.22 * amp, 0.55, d, nT, nB);
+            gerst(wp0.xz, wd2, 9.5, 0.12 * amp, 0.6, d, nT, nB);
+            gerst(wp0.xz, wd3, 5.3, 0.06 * amp, 0.7, d, nT, nB);
+            gerst(wp0.xz, vec2(-wd.y, wd.x), 3.1, 0.03 * amp, 0.6, d, nT, nB);
+            transformed += d;
+            vGN = normalize(cross(nB, nT));
+            vCrest = d.y / max(0.43 * amp, 0.05);
+          }`);
+    }
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D tWave; uniform sampler2D tHeight; uniform float uSize; uniform float uFixedDepth;
         uniform vec3 uShallow; uniform vec3 uDeep; uniform float uTime; uniform float uDecay; uniform float uNight; uniform float uFlow;
         varying vec3 vWPos; varying vec2 vUv2;
+        ${ocean ? 'varying vec3 vGN; varying float vCrest;' : 'const vec3 vGN = vec3(0.0, 1.0, 0.0); const float vCrest = 0.0;'}
         ${GLSL_NOISE}
         // animated caustics (tileable on a 2*pi domain)
         float caustic(vec2 p, float t) {
@@ -97,6 +132,9 @@ export function waterMaterial(terrain, { ocean = true, flow = null, depth = 1.2,
         float cau = 0.0;
         if (dep < 4.5 && camDist < 220.0) cau = caustic(vWPos.xz * 0.9, uTime * 0.6) * smoothstep(4.5, 0.2, dep) * smoothstep(220.0, 120.0, camDist);
         wcol += vec3(0.75, 1.0, 1.0) * cau * 0.45 * (1.0 - uDecay);
+        // light through the wave crests: brighter turquoise where a crest thins out
+        float sss = clamp(vCrest, 0.0, 1.0) * smoothstep(1.0, 4.0, dep);
+        wcol += vec3(0.05, 0.32, 0.28) * sss * (1.0 - uNight);
         wcol *= mix(1.0, 0.25, uNight);
         diffuseColor.rgb = wcol;
         // shoreline foam
@@ -104,6 +142,9 @@ export function waterMaterial(terrain, { ocean = true, flow = null, depth = 1.2,
         float shore = 1.0 - smoothstep(0.0, 0.9, dep);
         float bands = smoothstep(0.55, 0.9, sin(dep * 9.0 - uTime * 1.6) * 0.5 + 0.5) * smoothstep(1.4, 0.2, dep);
         float foam = clamp(shore * 0.8 * foamN * 2.2 + bands * foamN * 1.4, 0.0, 1.0) * (uFixedDepth > 0.0 ? 0.0 : 1.0);
+        // whitecaps on the highest crests offshore, streaked by noise
+        float caps = smoothstep(0.72, 1.0, vCrest) * smoothstep(0.55, 0.85, hNoise(vWPos.xz * 0.35 + uTime * 0.2)) * smoothstep(3.0, 8.0, dep);
+        foam = max(foam, caps * 0.6);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95) * mix(1.0, 0.3, uNight), foam);
         float fres = pow(1.0 - abs(dot(normalize(cameraPosition - vWPos), vec3(0.0, 1.0, 0.0))), 4.0);
         diffuseColor.a = clamp(mix(0.35, 0.94, smoothstep(0.0, 4.0, dep)) + fres * 0.5 + foam, 0.0, 1.0);
@@ -119,7 +160,11 @@ export function waterMaterial(terrain, { ocean = true, flow = null, depth = 1.2,
           vec3 n3 = texture2D(tWave, p * 0.006 + vec2(uTime * 0.002, -uTime * 0.003)).xyz * 2.0 - 1.0;
           vec2 slope = (n1.xy * 0.55 + n2.xy * 0.4 + n3.xy * 0.6);
           slope *= mix(1.0, 0.25, smoothstep(60.0, 900.0, camDist));
-          vec3 nW = normalize(vec3(slope.x, 2.2, slope.y));
+          // fine ripples (a fourth, small and fast layer) on top of the wave trains' own normal
+          vec3 n4 = texture2D(tWave, p * 0.31 + vec2(uTime * 0.035, -uTime * 0.028)).xyz * 2.0 - 1.0;
+          slope += n4.xy * 0.25 * (1.0 - smoothstep(20.0, 120.0, camDist));
+          vec3 gn = normalize(vGN);
+          vec3 nW = normalize(gn * 2.2 + vec3(slope.x, 0.0, slope.y));
           normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
         }`);
   });
@@ -127,9 +172,32 @@ export function waterMaterial(terrain, { ocean = true, flow = null, depth = 1.2,
   return mat;
 }
 
+/** Radial grid for the sea: dense around its centre (kept under the camera), sparse to the horizon. */
+function oceanGrid(segs = 192, rings = 150, maxR = 9000) {
+  const pos = [0, 0, 0], idx = [];
+  const R = (i) => Math.min(maxR, 1.2 * (Math.exp(i * 0.062) - 1));
+  for (let i = 1; i <= rings; i++) {
+    const r = R(i);
+    for (let a = 0; a < segs; a++) { const t = a / segs * Math.PI * 2; pos.push(Math.cos(t) * r, 0, -Math.sin(t) * r); }
+  }
+  for (let a = 0; a < segs; a++) idx.push(0, 1 + a, 1 + ((a + 1) % segs));
+  for (let i = 1; i < rings; i++) {
+    const o0 = 1 + (i - 1) * segs, o1 = 1 + i * segs;
+    for (let a = 0; a < segs; a++) {
+      const b = (a + 1) % segs;
+      idx.push(o0 + a, o1 + a, o1 + b, o0 + a, o1 + b, o0 + b);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setIndex(idx);
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), maxR);
+  return g;
+}
+
 export function buildOcean(terrain) {
-  const geo = new THREE.CircleGeometry(9000, 96);
-  geo.rotateX(-Math.PI / 2);
+  const geo = oceanGrid();
   const mesh = new THREE.Mesh(geo, waterMaterial(terrain, { ocean: true }));
   mesh.position.y = WORLD.sea;
   mesh.receiveShadow = true;

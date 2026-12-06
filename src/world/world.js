@@ -173,6 +173,7 @@ export class World {
   update(dt, t, env) {
     const cam = this.camera.position;
     this.terrain.update(cam, this.q.lod);
+    this.ocean.position.set(Math.round(cam.x / 8) * 8, WORLD.sea, Math.round(cam.z / 8) * 8);   // the wave grid stays dense under the player
     this.flora.update(cam, this.camera);
     for (const g of this.grass) g.update(cam, this.sunDir || new THREE.Vector3(0, 1, 0), this.sunColor || new THREE.Color(1, 1, 1));
     updateProps(this.props, dt, t, env.decay, env.day);
