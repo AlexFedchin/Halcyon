@@ -83,7 +83,7 @@ class Game {
     }
 
     addEventListener('resize', () => this.resize());
-    this.input.onLockChange = (locked) => { if (!locked && this.state === 'play' && !this.ui.lockExempt) this.pause(); };
+    this.input.onLockChange = (locked) => { if (!locked && this.state === 'play' && !this.ui.lockExempt && !this.commenting) this.pause(); };
     this.ui.bindSettings(this.settings, (k) => this.applySetting(k));
     this.ui.fillCredits();
     this.hasSave = !!localStorage.getItem('halcyon.save');
@@ -324,6 +324,7 @@ class Game {
   }
 
   onKey(e) {
+    if (this.commenting) return;   // the comment box handles its own keys
     if (e.code === 'F8') { e.preventDefault(); this.reportPending = true; return; }
     if (this.state === 'play') {
       if (e.code === 'Escape' && this.ui.screen === 'note') { this.closeOverlay(); return; }
@@ -354,13 +355,46 @@ class Game {
       settings: this.settings,
       recentErrors: log.errors(), recentLog: log.recent(),
     };
+    let res = null;
     try {
-      const res = await window.halcyon?.report?.(png, state);
-      this.ui.toast(res ? `Report saved · ${res.id}` : 'Report captured (no file access in browser)');
+      res = await window.halcyon?.report?.(png, state);
       log.info('report', 'F8 report', { id: res?.id });
     } catch (e) { log.error('report', 'F8 failed: ' + e); }
     this.ui.flash(0.35);
     this.audio.play('click', { bus: 'ui', vol: 0.6 });
+    if (res && !this.noReportComment) this.askReportComment(res.id);
+    else this.ui.toast(res ? `Report saved · ${res.id}` : 'Report captured (no file access in browser)');
+  }
+
+  /** After F8: a small text box for "what's wrong here". The game is frozen while it is open. */
+  askReportComment(id) {
+    const box = document.getElementById('reportBox');
+    const ta = document.getElementById('reportText');
+    document.getElementById('reportId').textContent = id;
+    this.commenting = true;
+    const relock = this.state === 'play' && this.input.locked;
+    this.input.unlock();
+    ta.value = '';
+    box.classList.add('show');
+    setTimeout(() => ta.focus(), 0);
+    const done = async (save) => {
+      ta.removeEventListener('keydown', onKey);
+      box.classList.remove('show');
+      ta.blur();
+      const text = ta.value.trim();
+      if (save && text) {
+        try { await window.halcyon?.reportComment?.(id, text); log.info('report', 'F8 comment', { id, text }); this.ui.toast(`Report saved with comment · ${id}`); }
+        catch (e) { log.error('report', 'F8 comment failed: ' + e); }
+      } else this.ui.toast(`Report saved · ${id}`);
+      if (relock && this.state === 'play' && this.ui.screen === null) this.input.lock();   // keydown counts as a user gesture
+      setTimeout(() => { this.commenting = false; }, 100);   // let the pointer-lock change settle first
+    };
+    const onKey = (e) => {
+      e.stopPropagation();
+      if (e.code === 'Escape') { e.preventDefault(); done(false); }
+      else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); done(true); }
+    };
+    ta.addEventListener('keydown', onKey);
   }
 
   zoneName() {
@@ -448,14 +482,14 @@ class Game {
   }
 
   frame(rdt) {
-    const dt = this.state === 'pause' ? 0 : rdt;
+    const dt = this.state === 'pause' || this.commenting ? 0 : rdt;
     this.t += dt;
     shared.uTime.value = this.t;
     const st = this.story;
     if (this.state === 'menu') {
       st.hour = 9.3;
       this.menuCamera(rdt);
-    } else if (this.state === 'play' || this.state === 'end') {
+    } else if ((this.state === 'play' && !this.commenting) || this.state === 'end') {   // frozen while the F8 comment box is open
       if (this.state === 'play' && this.input.locked && this.ui.screen === null) {
         const m = this.input.consumeMouse();
         this.player.look(m.x, m.y);
@@ -521,7 +555,7 @@ class Game {
       frames(n = 30) { for (let i = 0; i < n; i++) g.frame(1 / 30); return g.fps; },
       freeze(v) { g.frozenForTest = v; },
       state() { return { day: g.story.day, clock: g.story.clock(), pos: g.player.pos.toArray(), errors: log.errors().length, calls: g.renderer.info.render.calls, tris: g.renderer.info.render.triangles }; },
-      report() { g.reportPending = true; },
+      report() { g.noReportComment = true; g.reportPending = true; },
       diag() {
         const bad = [];
         g.scene.traverse((o) => {

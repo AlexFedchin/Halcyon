@@ -116,3 +116,11 @@ select { font: inherit; font-size: 14px; padding: 6px 10px; border-radius: 10px;
 #fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.2s ease; }
 #fade.white { background: #f4fbff; }
 #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .35s ease-out; }
+
+/* F8 report comment */
+#reportBox { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(5, 15, 25, .35); backdrop-filter: blur(3px); pointer-events: auto; z-index: 20; }
+#reportBox.show { display: flex; }
+.report-card { width: min(480px, 86vw); padding: 22px 24px; border-radius: 18px; background: rgba(255,255,255,.78); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 20px 60px rgba(0,30,60,.3); display: grid; gap: 10px; }
+.report-card h3 { font-weight: 400; font-size: 18px; letter-spacing: .06em; color: #0a5b82; }
+#reportText { font: inherit; font-size: 14px; line-height: 1.5; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(13,42,58,.18); background: rgba(255,255,255,.85); color: var(--ink); resize: vertical; outline: none; }
+#reportText:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,140,220,.18); }

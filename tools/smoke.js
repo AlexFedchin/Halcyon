@@ -62,6 +62,8 @@ const SHOTS = [
   ['decay3', 3, 12, 150, 24, 1.25, 0.04],
   ['decay4', 4, 12, 150, 24, 1.25, 0.04],
   ['decay5', 5, 15.5, 150, 24, 1.25, 0.04],
+  // F8 comment box (keep last: it stays open). Types a comment and presses Enter after the shot.
+  ['report_box', 1, 11, -8, 30, -0.25, 0.05, null, "{__H.game.noReportComment=false; __H.game.reportPending=true; setTimeout(()=>{document.getElementById('reportText').value='Railing floats above the step here';}, 1200);}"],
 ];
 
 let win = null;
@@ -97,6 +99,12 @@ app.whenReady().then(async () => {
     fs.writeFileSync(path.join(OUT, name + '.png'), img.toPNG());
     const st = await js('JSON.stringify(__H.state())');
     console.log(`shot ${name}  ${st}`);
+    if (name === 'report_box') {
+      const r = await js(`(async()=>{const t=document.getElementById('reportText'); t.value='Railing floats above the step here'; t.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',bubbles:true})); await new Promise(r=>setTimeout(r,500)); return JSON.stringify({open: document.getElementById('reportBox').classList.contains('show'), commenting: !!__H.game.commenting});})()`);
+      const idx = fs.readFileSync(path.join(OUT, 'logs', 'reports', 'index.md'), 'utf8').trim().split('\n').slice(-2).join(' || ');
+      console.log(`  comment box after Enter ${r}\n  index.md: ${idx}`);
+      if (!idx.includes('- comment: Railing floats')) errors.push('F8 comment was not saved');
+    }
   }
   console.log(errors.length ? `ERRORS (${errors.length}):\n` + [...new Set(errors)].slice(0, 20).join('\n') : 'no console errors');
   await ipc.close();

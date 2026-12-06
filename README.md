@@ -65,6 +65,8 @@ Everything that happens is logged as one JSON record per line, so problems can b
 * **F8** saves `reports/<time>.png` (the exact frame) and `reports/<time>.json` (day, clock,
   position, view direction, surface, stamina, objective, threats, draw calls, triangles, settings,
   recent errors and the last 80 log records) and appends one summary line to `reports/index.md`.
+  Then a small box opens (the game freezes): type what's wrong and press **Enter** to save it as
+  `comment` in the JSON and as a `- comment:` line under the report in `index.md`; **Esc** skips.
 * The pause menu has **Open log folder**.
 
 ## What's inside

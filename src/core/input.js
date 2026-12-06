@@ -10,6 +10,7 @@ export class Input {
     this.onLockChange = null;
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
+      if (e.target instanceof HTMLElement && e.target.matches('input, textarea')) return;   // typing in a text field
       if (['Tab', 'F8', 'Space'].includes(e.code)) e.preventDefault();
       this.keys.add(e.code);
       this.down.add(e.code);

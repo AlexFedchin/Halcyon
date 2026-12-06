@@ -8,7 +8,7 @@
 // session-<stamp>.log   one JSON record per line (boot, settings, warnings, errors, events)
 // reports/<stamp>.png   F8 screenshot
 // reports/<stamp>.json  F8 game state at that moment
-// reports/index.md      one line per report, newest last (easy to skim)
+// reports/index.md      one line per report, newest last (easy to skim), plus the F8 comment if one was typed
 const path = require('path');
 const fs = require('fs');
 
@@ -63,6 +63,19 @@ function registerIpc({ ipcMain, app, shell, getWindow }) {
     await fs.promises.appendFile(path.join(reports, 'index.md'), summary + '\n');
     log({ level: 'info', type: 'report', id, png, json });
     return { png, json, id };
+  });
+
+  ipcMain.handle('log:reportComment', async (_e, id, text) => {
+    if (typeof id !== 'string' || !/^[\w-]+$/.test(id) || typeof text !== 'string') return false;
+    const comment = text.slice(0, 2000);
+    const json = path.join(reports, id + '.json');
+    try {
+      const { comment: _old, ...data } = JSON.parse(await fs.promises.readFile(json, 'utf8'));
+      await fs.promises.writeFile(json, JSON.stringify({ id: data.id, comment, ...data }, null, 2));
+    } catch { return false; }
+    await fs.promises.appendFile(path.join(reports, 'index.md'), `  - comment: ${comment.replace(/\s*\n\s*/g, ' / ')}\n`);
+    log({ level: 'info', type: 'report-comment', id, comment });
+    return true;
   });
 
   const settingsFile = path.join(app.getPath('userData'), 'settings.json');
