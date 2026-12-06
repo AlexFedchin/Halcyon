@@ -166,7 +166,8 @@ function lodge(B, out) {
   const W = 20, D = 13, H = 3.6;
   const fy = y + 0.4;              // finished floor height
   // slab + glossy white floor
-  B.box(M.white, x, y + 0.15, z, W + 1, 0.5, D + 1);
+  // (the slab's top sits 5 cm under the floor: both tops at the same height z-fought and flickered)
+  B.box(M.white, x, y + 0.1, z, W + 1, 0.5, D + 1);
   B.box(M.floorGloss, x, fy - 0.02, z, W - 0.3, 0.04, D - 0.3, { uv: false });
   // walls: north solid, west solid, east solid with a doorway, south all glass with an opening
   B.box(M.white, x, fy + H / 2, z - D / 2, W, H, 0.3);

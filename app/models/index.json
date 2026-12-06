@@ -1561,40 +1561,6 @@
    "license": "CC Attribution"
   }
  },
- "stools": {
-  "bounds": {
-   "min": [
-    -1.179,
-    -0.003,
-    -0.188
-   ],
-   "max": [
-    1.179,
-    0.75,
-    0.188
-   ]
-  },
-  "meshes": 11,
-  "materials": [
-   "Bar_Stool_001",
-   "Bar_Stool_002",
-   "Bar_Stool_003"
-  ],
-  "animations": [],
-  "skins": 0,
-  "topNodes": [
-   "Sketchfab_model",
-   "  root"
-  ],
-  "credit": {
-   "uid": "30546d6b50e34e5ba64cac03e8eb7f26",
-   "title": "Bar Stools Free Pack",
-   "author": "RosbergenDesigns",
-   "authorUrl": "https://sketchfab.com/RosbergenDesigns",
-   "url": "https://sketchfab.com/3d-models/bar-stools-free-pack-30546d6b50e34e5ba64cac03e8eb7f26",
-   "license": "CC Attribution"
-  }
- },
  "omegaStool": {
   "bounds": {
    "min": [
@@ -1624,6 +1590,38 @@
    "author": "Nikodoo",
    "authorUrl": "https://sketchfab.com/Nikodoo",
    "url": "https://sketchfab.com/3d-models/bar-stool-omega-inspired-by-stable-diffusion-3c5be0b70c2d461799cabcb7f5b0649f",
+   "license": "CC Attribution"
+  }
+ },
+ "barStool": {
+  "bounds": {
+   "min": [
+    -0.21,
+    0,
+    -0.21
+   ],
+   "max": [
+    0.21,
+    0.843,
+    0.21
+   ]
+  },
+  "meshes": 1,
+  "materials": [
+   "SimplygonCastMaterial.010"
+  ],
+  "animations": [],
+  "skins": 0,
+  "topNodes": [
+   "Sketchfab_model",
+   "  5e69ae784c77407f832a85391f244265.fbx"
+  ],
+  "credit": {
+   "uid": "3ff476d0f462401eb14848e8b9c504b5",
+   "title": "IKEA Bar stool, white (Low Poly)",
+   "author": "tylukex",
+   "authorUrl": "https://sketchfab.com/tylukex",
+   "url": "https://sketchfab.com/3d-models/ikea-bar-stool-white-low-poly-3ff476d0f462401eb14848e8b9c504b5",
    "license": "CC Attribution"
   }
  }

@@ -29,7 +29,7 @@ const KIT = {
   console:     { model: 'console', h: 0.85, mats: [[/./, 'white']] },
   potPlant:    { model: 'potPlant', h: 1.25, mats: [[/./, 'keep']] },
   vase:        { model: 'vase', h: 0.5, mats: [[/./, 'blueGlass']] },
-  stool:       { model: 'stools', h: 0.78, pickMat: /Bar_Stool_001/, mats: [[/./, 'stoolWhite']] },
+  stool:       { model: 'barStool', h: 0.84, mats: [[/./, 'keep']] },
   omega:       { model: 'omegaStool', h: 0.95, mats: [[/./, 'white']] },
 };
 
@@ -473,7 +473,8 @@ export class Interiors {
     this.rug(x - 5.2, y, z - 1.5, 2.1, 'carpet');
     // work corner: desk, omega stool, plant
     k.place('desk', x + 0.8, y, z - L.d / 2 + 0.9, Math.PI, 0.9);
-    k.place('omega', x + 0.8, y, z - L.d / 2 + 1.9, Math.PI, 1);
+    // the stool stands clear of the L-shaped desk (1.76 m square at 0.9): its front edge is 1.78 m out
+    k.place('omega', x + 0.8, y, z - L.d / 2 + 2.25, Math.PI, 1);
     this.plant(x - 1.4, y, z - L.d / 2 + 0.8, 1.1);
     this.plant(x + 6.0, y, z + 3.6, 1.0);
     // kitchenette: curved green-glass counter and stools

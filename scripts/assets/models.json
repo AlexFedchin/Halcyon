@@ -264,16 +264,16 @@
   "author": "sousinho",
   "texSize": 1024
  },
- "stools": {
-  "uid": "30546d6b50e34e5ba64cac03e8eb7f26",
-  "title": "Bar Stools Free Pack",
-  "author": "RosbergenDesigns",
-  "texSize": 1024
- },
  "omegaStool": {
   "uid": "3c5be0b70c2d461799cabcb7f5b0649f",
   "title": "Bar stool \"Omega\" inspired by Stable Diffusion",
   "author": "Nikodoo",
   "texSize": 1024
+ },
+ "barStool": {
+  "uid": "3ff476d0f462401eb14848e8b9c504b5",
+  "title": "IKEA Bar stool, white (Low Poly)",
+  "author": "tylukex",
+  "texSize": 512
  }
 }

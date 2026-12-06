@@ -222,10 +222,15 @@ export function drawSign(sign, day, glitch = 0) {
   c.textAlign = 'center';
   c.fillStyle = late ? '#e8d6d6' : '#ffffff';
   c.shadowColor = late ? 'rgba(255,40,40,0.5)' : 'rgba(0,40,90,0.45)'; c.shadowBlur = 8;
-  c.font = `300 ${Math.round(H * 0.28)}px "Segoe UI", sans-serif`;
-  c.fillText(lines[0], W / 2, H * 0.47);
-  c.font = `400 ${Math.round(H * 0.15)}px "Segoe UI", sans-serif`;
-  c.fillText(lines[1], W / 2, H * 0.75);
+  // each line shrinks until it fits the screen with a margin (the small lodge monitor cut words off)
+  const fit = (text, weight, size, y) => {
+    let px = Math.round(size);
+    c.font = `${weight} ${px}px "Segoe UI", sans-serif`;
+    while (px > 8 && c.measureText(text).width > W * 0.86) { px -= 2; c.font = `${weight} ${px}px "Segoe UI", sans-serif`; }
+    c.fillText(text, W / 2, y);
+  };
+  fit(lines[0], 300, H * 0.28, H * 0.47);
+  fit(lines[1], 400, H * 0.15, H * 0.75);
   if (glitch > 0) {
     for (let i = 0; i < 12 * glitch; i++) {
       const y = Math.random() * H, h = 2 + Math.random() * 10;
