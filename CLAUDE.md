@@ -18,10 +18,12 @@
   https://claude.ai/artifact/7FcoeqCvDUv7boerxTxsEF (source in `docs/changelog/`; no longer updated).
 - 03 Continuous railings and interiors: https://claude.ai/artifact/CJPnFuCLQbij1RwpiJMFi4 (`docs/changes/03-railings-interiors/`)
 - 04 F8 report comment box: https://claude.ai/artifact/4XXxMAWXR5RbedN2R2ARwm (`docs/changes/04-f8-comment/`)
+- 05 Report fixes, real lamp light, far grass, new music: https://claude.ai/artifact/FbMGLoVgZXnaqKAZX2r9Er (`docs/changes/05-report-fixes/`)
 
 ## Workflow
 - Screenshot tour: `npx electron tools/smoke.js [names]` → `tools/out/*.png`; contact sheets with `python tools/sheet.py`.
-- Frame-time probe in a real window: `npx electron tools/perf.js high`; feature cost: `npx electron tools/ablate.js high`.
+- Frame-time probe in a real window: `npx electron tools/perf.js high`; feature cost: `npx electron tools/ablate.js high`. If the window can't render (no frames), use `PERF_OFFSCREEN=1`.
+- Scripted checks: `npx electron tools/probe.js steps.json` runs `[{js}, {wait}, {shot}]` steps against the live game (`window.__H`).
 - Logs: `logs/` (repo) or `HalcyonLogs/` (next to the portable exe); F8 writes screenshot + state to `reports/`.
 - Furniture, props and objects: look on Sketchfab first (CC BY/CC0, inspect thumbnails, polycount); build procedurally only when nothing suitable exists.
 - New textures come from ambientCG, sounds from Freesound (CC0), models from Sketchfab (CC BY/CC0, inspect thumbnails first); add them to the scripts in `scripts/assets/` so they can be rebuilt, and keep the CREDITS files up to date.
