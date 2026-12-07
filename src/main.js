@@ -215,6 +215,7 @@ class Game {
   onDayStart(day, fromSave) {
     const set = DAY_SET[day - 1];
     this.world.setDay(day, set);
+    this.entities.hunting = 0;
     this.entities.setup(day, 'day', this.player);
     if (!fromSave) {
       this.ui.toast(['A perfect morning.', 'Another perfect morning.', 'The same perfect morning.', 'Morning.', 'It is already afternoon.'][day - 1], day >= 4);
@@ -225,7 +226,10 @@ class Game {
 
   onPhase(phase, prev) {
     log.event('phase', { phase, day: this.story.day });
-    if (phase === 'dusk') this.ui.toast(this.story.day >= 3 ? 'The light is going.' : 'The sun is setting over Halcyon.', this.story.day >= 3);
+    if (phase === 'dusk') {
+      this.ui.toast(this.story.day >= 3 ? 'The light is going.' : 'The sun is setting over Halcyon.', this.story.day >= 3);
+      if (this.story.day >= 3) this.entities.setup(this.story.day, 'dusk', this.player);   // from day 3 the hunt starts at dusk
+    }
     if (phase === 'night') {
       this.entities.setup(this.story.day, 'night', this.player);
       if (this.story.day >= 3) { this.audio.play('static_burst', { vol: 0.6 }); this.glitch = 0.6; }
@@ -500,7 +504,8 @@ class Game {
       this.player.update(dt, this.input, this.t);
       st.update(dt, this.t);
       shared.uPlayer.value.copy(this.player.pos);
-      const threat = this.entities.update(dt, this.t, this.player, this.camera, { night: this.env?.night ?? 0, glitch: (g) => { this.glitch = Math.max(this.glitch, g); } });
+      // the world holds still while a note or the journal is open: nothing can reach you while you read
+      const threat = this.entities.update(blocked ? 0 : dt, this.t, this.player, this.camera, { night: this.env?.night ?? 0, glitch: (g) => { this.glitch = Math.max(this.glitch, g); } });
       this.fear = damp(this.fear, threat.fear, threat.fear > this.fear ? 4 : 0.5, dt);
       this.player.fear = this.fear;
       if (threat.caught && this.state === 'play') this.caught(threat.caught);

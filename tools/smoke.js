@@ -42,7 +42,8 @@ const SHOTS = [
   ['day5_storm', 5, 15, 30, 40, 0.3, 0.05],
   ['turbine', 1, 11, 360, 175, 0.05, 0.2],
   ['entity_attendant', 3, 22.5, 20, 50, 0.8, 0.05, null, "{const g=__H.game; const m=g.entities.mannequins[0]; const p=g.player.pos; m.obj.position.set(p.x-Math.sin(0.8)*4, p.y, p.z-Math.cos(0.8)*4); m.obj.visible=true; m.mode='statue'; g.player.flashOn=true;}"],
-  ['entity_creature', 4, 22.5, -220, -12, 1.6, 0.1, null, "{const g=__H.game; const c=g.entities.creature; const p=g.player.pos; c.obj.position.set(p.x-Math.sin(1.6)*6, g.world.terrain.height(p.x-Math.sin(1.6)*6,p.z-Math.cos(1.6)*6), p.z-Math.cos(1.6)*6); c.obj.rotation.y=1.6; c.obj.visible=true; c.state='wander'; g.entities.anim(c,'roar',0); c.mixer.update(0.8); g.player.flashOn=true; g.entities.active=false;}"],
+  ['entity_creature', 4, 22.5, -220, -12, 1.6, 0.1, null, "{const g=__H.game; const c=g.entities.creature; const p=g.player.pos; c.obj.position.set(p.x-Math.sin(1.6)*6, g.world.terrain.height(p.x-Math.sin(1.6)*6,p.z-Math.cos(1.6)*6), p.z-Math.cos(1.6)*6); c.obj.rotation.y=1.6; c.obj.visible=true; c.state='wander'; g.entities.anim(c,'roar',0); c.mixer.update(0.8); g.player.flashOn=true; g.camera.updateMatrixWorld(); g.entities.placeEyes?.(c, 6, g.camera); g.entities.active=false;}"],
+  ['entity_creature_far', 4, 20.8, -220, -12, 1.6, 0.03, null, "{const g=__H.game; const c=g.entities.creature; const p=g.player.pos; const x=p.x-Math.sin(1.6)*42, z=p.z-Math.cos(1.6)*42; c.obj.position.set(x, g.world.terrain.height(x,z), z); c.obj.rotation.y=1.6; c.obj.visible=true; c.state='stalk'; g.entities.anim(c,'battle_idle',0); c.mixer.update(0.5); for (const m of g.entities.mannequins) { m.obj.visible=false; m.mode='off'; } g.player.flashOn=true; g.camera.updateMatrixWorld(); g.entities.placeEyes?.(c, 42, g.camera); g.entities.active=false;}"],
   ['pier_beacon', 2, 16, 300, 368, 0.85, 0.05],
   ['fountain_close', 1, 11, 0, 17, 0.0, 0.12],
   ['sun_view', 1, 16.8, 10, 60, 0, 0, null, "{const g=__H.game; const s=g.world.sunDir; g.player.yaw=Math.atan2(-s.x,-s.z); g.player.pitch=Math.asin(s.y)-0.12;}"],
@@ -145,7 +146,7 @@ app.whenReady().then(async () => {
     const [name, day, hour, x, z, yaw, pitch, ymode, extra] = s;
     if (filters.length && !filters.some((f) => name.includes(f))) continue;
     if (day) {
-      await js(`__H.freeze(true); __H.start(${day}); __H.time(${hour}); __H.at(${x}, ${z}, ${yaw}, ${pitch}${ymode === 'deck' ? ', null' : ''}); ${extra || ''}; __H.frames(40); __H.freeze(false);`);
+      await js(`__H.freeze(true); __H.start(${day}); __H.time(${hour}); __H.at(${x}, ${z}, ${yaw}, ${pitch}${ymode === 'deck' ? ', null' : ''}); __H.game.entities.active = false; ${extra || ''}; __H.frames(40); __H.freeze(false);`);
     }
     await sleep(day ? 1500 : 4000);
     const img = await win.webContents.capturePage();

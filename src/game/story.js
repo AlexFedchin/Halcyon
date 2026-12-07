@@ -265,7 +265,9 @@ export class Story {
     log.event('beacon', { day: this.day });
     if (this.day === 5) { this.g.ending(); return; }
     this.g.ui.toast(`${cap(the(b.label))} is awake. The day is ending.`);
-    if (this.hour < 19.2) this.timeLapse = { from: this.hour, to: 19.6, t: 0, dur: 9 };
+    // from day 3 the walk home is in the dark: lighting the beacon brings the night on
+    const to = this.day >= 3 ? 20.6 : 19.6;
+    if (this.hour < to - 0.4) this.timeLapse = { from: this.hour, to, t: 0, dur: 9 };
     this.g.save();
   }
 
