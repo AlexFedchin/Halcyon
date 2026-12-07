@@ -1,5 +1,6 @@
 // Probe: boots the game offscreen like the smoke test, then runs a list of steps from a JSON file:
-// [{"js": "code run in the page (its value is printed)"}, {"shot": "name"}, {"wait": ms}]
+// [{"js": "code run in the page (its value is printed)"}, {"shot": "name"}, {"wait": ms}, {"size": [w, h]}]
+// (size resizes the window, like going fullscreen on another monitor)
 //   npx electron tools/probe.js steps.json      screenshots go to tools/out/<name>.png
 const { app, BrowserWindow, ipcMain, protocol, net } = require('electron');
 const path = require('path');
@@ -44,6 +45,7 @@ app.whenReady().then(async () => {
   for (const st of STEPS) {
     if (st.js) { try { const v = await js(st.js); if (v !== undefined) console.log('js:', typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) { console.log('js error:', e.message); errors.push(String(e.message)); } }
     if (st.wait) await sleep(st.wait);
+    if (st.size) { win.setSize(st.size[0], st.size[1]); win.webContents.invalidate(); await sleep(800); console.log('resized', st.size.join('x')); }
     if (st.shot) { const img = await win.webContents.capturePage(); fs.writeFileSync(path.join(OUT, st.shot + '.png'), img.toPNG()); console.log('shot', st.shot); }
   }
   console.log(errors.length ? `ERRORS (${errors.length}):\n` + [...new Set(errors)].slice(0, 20).join('\n') : 'no console errors');

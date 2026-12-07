@@ -27,7 +27,7 @@
 - Screenshot tour: `npx electron tools/smoke.js [names]` → `tools/out/*.png`; contact sheets with `python tools/sheet.py`.
 - All test tools run headless (offscreen, muted): the user must never see or hear a test run. Never open a visible window.
 - Frame-time probe: `npx electron tools/perf.js high`; feature cost: `npx electron tools/ablate.js high` (both offscreen).
-- Scripted checks: `npx electron tools/probe.js steps.json` runs `[{js}, {wait}, {shot}]` steps against the live game (`window.__H`).
+- Scripted checks: `npx electron tools/probe.js steps.json` runs `[{js}, {wait}, {shot}, {size}]` steps against the live game (`window.__H`).
 - Logs: `logs/` (repo) or `HalcyonLogs/` (next to the portable exe); F8 writes screenshot + state to `reports/`.
 - Furniture, props and objects: look on Sketchfab first (CC BY/CC0, inspect thumbnails, polycount); build procedurally only when nothing suitable exists.
 - New textures come from ambientCG, sounds from Freesound (CC0), models from Sketchfab (CC BY/CC0, inspect thumbnails first); add them to the scripts in `scripts/assets/` so they can be rebuilt, and keep the CREDITS files up to date.

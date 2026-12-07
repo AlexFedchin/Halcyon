@@ -134,7 +134,7 @@ class Game {
     }
     for (const o of hidden) o.visible = false;
     if (this.world.interiors) this.world.interiors.noCull = false;
-    this.scene.traverse((o) => { if (o.userData.wc) { delete o.userData.wc; } });
+    this.scene.traverse((o) => { if (o.userData.wc) { delete o.userData.wc; o.count = 0; } });   // an empty instanced mesh left at count 1 draws a stray instance at the origin
     this.world.flora.dirty = true;
     log.info('boot', `warm-up ${Math.round(performance.now() - t0)} ms, ${r.info.programs.length - p0} programs, ${r.info.memory.textures} textures`);
   }

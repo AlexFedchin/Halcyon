@@ -31,7 +31,6 @@ export class FX {
     this.buildPools();
     this.jets = []; // the fountain lives in fountain.js
     this.buildWaterfalls();
-    this.buildBubbles();
     this.buildFireflies();
     this.buildRain();
     this.buildLamps();
@@ -196,22 +195,6 @@ export class FX {
     }
   }
 
-  buildBubbles() {
-    const n = 0; // bubbles live in bubbles.js
-    const geo = new THREE.SphereGeometry(1, 24, 16);
-    const mat = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff, metalness: 0, roughness: 0.02, transparent: true, opacity: 0.16,
-      iridescence: 1, iridescenceIOR: 1.3, iridescenceThicknessMinimum: 200, iridescenceThicknessMaximum: 600, envMapIntensity: 2.4,
-      depthWrite: false, side: THREE.FrontSide,
-    });
-    register(mat);
-    this.bubbleMat = mat;
-    this.bubbles = new THREE.InstancedMesh(geo, mat, n);
-    this.bubbles.userData.noAO = true; this.bubbles.renderOrder = 4; this.bubbles.frustumCulled = false;
-    this.bubbleData = Array.from({ length: n }, () => ({ x: 0, y: -999, z: 0, r: 0, vy: 0, ph: this.r() * 10, life: 0 }));
-    this.group.add(this.bubbles);
-  }
-
   buildFireflies() {
     const n = 260;
     const geo = new THREE.BufferGeometry();
@@ -321,30 +304,6 @@ export class FX {
         f.spos[k * 3 + 2] = f.landZ + Math.sin(a) * (0.5 + sp * ph) * 1.2;
       }
       f.spray.geometry.attributes.position.needsUpdate = true;
-    }
-    // bubbles drift up around the player in daylight (fewer as Halcyon decays)
-    {
-      const want = Math.round(this.bubbleData.length * Math.max(0, 1 - env.decay * 1.3) * (1 - env.night));
-      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
-      this.bubbleData.forEach((b, i) => {
-        if (b.life <= 0 && i < want) {
-          const a = this.r() * Math.PI * 2, d = 4 + this.r() * 30;
-          b.x = cam.x + Math.cos(a) * d; b.z = cam.z + Math.sin(a) * d;
-          b.y = this.t.height(b.x, b.z) + 0.3 + this.r() * 2; b.r = 0.08 + this.r() * 0.35; b.vy = 0.25 + this.r() * 0.4; b.life = 12 + this.r() * 14;
-        }
-        if (b.life > 0) {
-          b.life -= dt;
-          b.y += b.vy * dt;
-          b.x += (Math.sin(t * 0.5 + b.ph) * 0.4 + shared.uWind.value.x * 0.6) * dt;
-          b.z += (Math.cos(t * 0.4 + b.ph) * 0.4 + shared.uWind.value.y * 0.6) * dt;
-          const pop = b.life < 0.25 ? b.life / 0.25 : 1;
-          const wob = 1 + Math.sin(t * 6 + b.ph) * 0.04;
-          m4.compose(p.set(b.x, b.y, b.z), q, sc.set(b.r * wob * pop, b.r / wob * pop, b.r * pop));
-          if (b.life <= 0 && Math.hypot(b.x - cam.x, b.y - cam.y, b.z - cam.z) < 12) env.onPop?.(b);
-        } else m4.compose(p.set(0, -999, 0), q, sc.setScalar(0.001));
-        this.bubbles.setMatrixAt(i, m4);
-      });
-      this.bubbles.instanceMatrix.needsUpdate = true;
     }
     // fireflies: early nights only, never in the storm. Each one has a fixed home in the world: the
     // 80 m tile of seeds repeats across the island (wrapped around the camera like the rain), so
