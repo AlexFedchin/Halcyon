@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halcyon: No more black screen</title>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE short release note for one round of fixes, airy like the game
+   IDEA a single glass sheet from the studio's release binder, one card per F8 report
+   PICTURE before/after sliders from the exact report viewpoints, then a strip of new views
+   COLOUR pale sky ground, white glass, sky blue and aqua accents; night: deep sea
+   TYPE Segoe UI / Open Sans, light titles
+   LAYOUT summary + figures, slider grid with the report comment as caption, extras; one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#eaf6ff,#071726);--ink:light-dark(#0c2a3b,#e3f1fa);--soft:light-dark(#4a6b7e,#9bb8ca);--glass:light-dark(rgba(255,255,255,.82),rgba(18,44,64,.8));--line:light-dark(rgba(12,42,59,.1),rgba(160,210,240,.14));--edge:light-dark(rgba(255,255,255,.95),rgba(140,200,240,.18));--after:#1f8fe0;--before:light-dark(#9aa9b3,#5d7181);--accent:#22c3c9;--shadow:light-dark(0 16px 44px rgba(0,60,110,.12),0 16px 44px rgba(0,0,0,.4))}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:linear-gradient(180deg,light-dark(#bfe6fb,#0b2236) 0,var(--bg) 420px);color:var(--ink);font:16px/1.6 "Segoe UI","Open Sans",system-ui,sans-serif;overflow-x:clip}
+img{max-width:100%;display:block}
+.band{padding-block:clamp(24px,4vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:24px}
+h1,h3{font-weight:300;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.6vw,48px)}
+h3{font-size:18px;font-weight:600;letter-spacing:0}
+p{margin:0}
+.soft{color:var(--soft)}
+.sheet{background:var(--glass);border:1px solid var(--edge);border-radius:22px;box-shadow:var(--shadow);padding:clamp(18px,3vw,34px);display:grid;gap:24px}
+.summary{font-size:17px;max-width:64em}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:12px}
+.kpi{border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:grid;gap:2px}
+.kpi .v{font-size:clamp(24px,3vw,32px);font-weight:300;white-space:nowrap}
+.kpi .v s{color:var(--before);text-decoration-thickness:1px;font-size:.7em;margin-right:6px}
+.kpi .v b{font-weight:400;color:var(--after)}
+.kpi span{font-size:14px;color:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.cmp{margin:0;display:grid;gap:8px;align-content:start}
+.frame{position:relative;aspect-ratio:64/27;border-radius:14px;overflow:hidden;box-shadow:var(--shadow);--p:50%;touch-action:pan-y;background:#cfe6f5}
+.frame.wide{aspect-ratio:16/9}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none}
+.frame .b{clip-path:inset(0 calc(100% - var(--p)) 0 0)}
+.frame .h{position:absolute;top:0;bottom:0;left:var(--p);width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.4);pointer-events:none}
+.frame .h::after{content:"";position:absolute;top:50%;left:50%;width:30px;height:30px;margin:-15px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.frame input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.frame .lb{position:absolute;top:10px;padding:3px 9px;border-radius:8px;background:rgba(0,20,40,.55);color:#fff;font-size:13px;pointer-events:none}
+.frame .lb.l{left:10px}.frame .lb.r{right:10px}
+.frame button.fs{position:absolute;right:10px;bottom:10px;width:44px;height:44px;border-radius:12px;border:0;background:rgba(0,20,40,.55);color:#fff;font-size:18px;cursor:pointer;z-index:2}
+.frame button.fs:focus-visible{outline:2px solid #fff}
+.cmp figcaption{font-size:14px;color:var(--soft);display:grid;gap:2px}
+.cmp figcaption q{color:var(--ink);font-style:italic;quotes:"“" "”"}
+ul{margin:0;padding-left:1.15em;display:grid;gap:7px}
+.lightbox{position:fixed;inset:0;background:rgba(2,10,18,.92);display:none;align-items:center;justify-content:center;z-index:10;padding:2vw}
+.lightbox.on{display:flex}
+.lightbox .frame{width:min(96vw,calc(92vh*16/9))}
+.lightbox .frame.wide{width:min(96vw,calc(92vh*16/9))}
+.lightbox .close{position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:22px;cursor:pointer}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main class="band">
+  <div class="wrap">
+    <div style="display:grid;gap:8px">
+      <p class="soft">Halcyon · change 9 · 7 Dec 2026 · commit 078c783</p>
+      <h1>No more black screen after the window grows</h1>
+    </div>
+    <section class="sheet">
+      <p class="summary">F8 report: “half of my screen is black”. On a 2560×1080 monitor, only a 400 px strip on the left was drawn. The window opens at 1600×900 and then goes fullscreen. After that resize, a leftover, invisible soap-bubble sphere at the island’s origin began shading invalid (NaN) pixels. Bloom smeared them across most of the frame, and the colour grade turned them black. That sphere belonged to an old bubble effect with zero bubbles (the real bubbles live elsewhere), but the shader warm-up switched it on and never switched it off. The dead effect is gone, and the warm-up now restores everything it switches on. The bug reproduced headlessly at high and low quality; after the fix the full width renders at both.</p>
+      <div class="frame" data-n="plaza"><img src="img/plaza-after.jpg" alt="After" draggable="false"><img class="b" src="img/plaza-before.jpg" alt="Before" draggable="false"><span class="lb l">Before</span><span class="lb r">After</span><input type="range" min="0" max="100" value="50" aria-label="Before/after position"><div class="h"></div><button class="fs" aria-label="Open full screen">⤢</button></div>
+      <p class="soft">The report’s viewpoint in Arrival Plaza, day 1, after the window grows from 1600×900 to 2560×1080.</p>
+    </section>
+  </div>
+  <div id="pairs" hidden></div><div id="singles" hidden></div>
+</main>
+
+<div class="lightbox" id="lb" role="dialog" aria-modal="true" aria-label="Picture, full screen"><button class="close" id="lbClose" aria-label="Close">×</button><div id="lbBody"></div></div>
+
+<script>
+{
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const pairs = [
+  ];
+  const singles = [];
+  const frame = (n) => `<div class="frame" data-n="${n}"><img src="img/${n}-after.jpg" alt="After" draggable="false"><img class="b" src="img/${n}-before.jpg" alt="Before" draggable="false"><span class="lb l">Before</span><span class="lb r">After</span><input type="range" min="0" max="100" value="50" aria-label="Before/after position"><div class="h"></div><button class="fs" aria-label="Open full screen">⤢</button></div>`;
+  document.getElementById('pairs').innerHTML = pairs.map(([n, q, c]) => `<figure class="cmp">${frame(n)}<figcaption><q>${esc(q)}</q><span>${esc(c)}</span></figcaption></figure>`).join('');
+  document.getElementById('singles').innerHTML = singles.map(([n, c, wide]) => `<figure class="cmp"><div class="frame single${wide ? ' wide' : ''}" data-img="${n}"><img src="img/${n}.jpg" alt="${esc(c)}" loading="lazy"><button class="fs" aria-label="Open full screen">⤢</button></div><figcaption><span>${esc(c)}</span></figcaption></figure>`).join('');
+  const wire = (root) => root.querySelectorAll('.frame input').forEach((r) => r.addEventListener('input', () => r.parentElement.style.setProperty('--p', r.value + '%')));
+  wire(document);
+  const lb = document.getElementById('lb'), body = document.getElementById('lbBody');
+  const close = () => { lb.classList.remove('on'); body.innerHTML = ''; };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button.fs');
+    if (!b || lb.contains(b)) return;
+    const f = b.closest('.frame');
+    body.innerHTML = f.dataset.n ? frame(f.dataset.n) : `<div class="frame${f.classList.contains('wide') ? ' wide' : ''}"><img src="img/${f.dataset.img}.jpg" alt=""></div>`;
+    body.querySelector('button.fs')?.remove();
+    const big = body.querySelector('.frame');
+    if (f.dataset.n) { const p = f.style.getPropertyValue('--p') || '50%'; big.style.setProperty('--p', p); big.querySelector('input').value = parseFloat(p); wire(body); }
+    lb.classList.add('on');
+    document.getElementById('lbClose').focus();
+  });
+  document.getElementById('lbClose').addEventListener('click', close);
+  lb.addEventListener('click', (e) => { if (e.target === lb) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+}
+</script>
+</body>
+</html>

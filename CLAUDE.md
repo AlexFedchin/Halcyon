@@ -22,6 +22,7 @@
 - 06 All 27 evening reports fixed, liquid-glass menus: https://claude.ai/artifact/UANxNwg6YM3ochboBDS3aE (`docs/changes/06-report-fixes-glass/`)
 - 07 Spire beacon reachable: https://claude.ai/artifact/Dfy41eiEoofXKuiA5h4cKz (`docs/changes/07-spire-beacon/`)
 - 08 Creature shows itself, attendants hunt, pause fix: https://claude.ai/artifact/Ko4eUfWFJWMBCeUuibx2a8 (`docs/changes/08-creature-attendants/`)
+- 09 Black screen after a window resize: https://claude.ai/artifact/2Dh51FmKDKTZnWnrLTjcMa (`docs/changes/09-resize-black/`)
 
 ## Workflow
 - Screenshot tour: `npx electron tools/smoke.js [names]` → `tools/out/*.png`; contact sheets with `python tools/sheet.py`.
