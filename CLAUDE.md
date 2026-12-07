@@ -1,7 +1,7 @@
 # Repo notes
 
 ## Git
-- After every change, commit and push to `origin` (main) without asking.
+- After every change, commit and push to `origin` (main) without asking. HTTPS push has no credentials here: push over SSH (`git push git@github.com:AlexFedchin/Halcyon.git main`).
 
 ## Reporting changes
 - After every change, publish a NEW short Claude Artifact page for that change (never edit an earlier page).
@@ -21,6 +21,7 @@
 - 05 Report fixes, real lamp light, far grass, new music: https://claude.ai/artifact/FbMGLoVgZXnaqKAZX2r9Er (`docs/changes/05-report-fixes/`)
 - 06 All 27 evening reports fixed, liquid-glass menus: https://claude.ai/artifact/UANxNwg6YM3ochboBDS3aE (`docs/changes/06-report-fixes-glass/`)
 - 07 Spire beacon reachable: https://claude.ai/artifact/Dfy41eiEoofXKuiA5h4cKz (`docs/changes/07-spire-beacon/`)
+- 08 Creature shows itself, attendants hunt, pause fix: https://claude.ai/artifact/Ko4eUfWFJWMBCeUuibx2a8 (`docs/changes/08-creature-attendants/`)
 
 ## Workflow
 - Screenshot tour: `npx electron tools/smoke.js [names]` → `tools/out/*.png`; contact sheets with `python tools/sheet.py`.
